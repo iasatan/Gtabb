@@ -122,9 +122,6 @@ class MultiplayerClient {
       anim: 'idle',
       inVehicle: playerData.inVehicle,
       vehicleId: playerData.vehicleId,
-      targetX: playerData.x,  // Az actual target a remote pozícióból
-      targetZ: playerData.z,  // Az actual target a remote pozícióból
-      targetAngle: playerData.angle,
       speechBubbles: []
     };
     this.remotePlayers.set(playerData.id, remote);
@@ -176,40 +173,24 @@ class MultiplayerClient {
   updateRemotePlayerPos(msg) {
     const player = this.remotePlayers.get(msg.playerId);
     if (player) {
-      player.targetX = msg.x;
-      player.targetZ = msg.z;
-      player.targetAngle = msg.angle;
+      // Közvetlenül frissítjük a pozíciót
+      player.x = msg.x;
+      player.z = msg.z;
+      player.angle = msg.angle;
       player.anim = msg.anim;
       player.inVehicle = msg.inVehicle;
       player.vehicleId = msg.vehicleId;
       
-      // Avatar frissítése
+      // Avatar mesh frissítése
       this.updateAvatarPosition(msg.playerId, player);
     }
   }
 
   updateAvatarPosition(playerId, playerData) {
     const mesh = this.remoteMeshes.get(playerId);
-    if (!mesh) {
-      console.log(`[MP] updateAvatarPosition: mesh nem találva playerId=${playerId}`);
-      return;
-    }
+    if (!mesh) return;
     
-    console.log(`[MP] updateAvatarPosition: playerId=${playerId}, pos=(${playerData.x}, ${playerData.z}), mesh.position=(${mesh.position.x}, ${mesh.position.z})`);
-    
-    // Smooth interpoláció
-    const speed = 10; // m/s
-    const dist = Math.hypot(playerData.targetX - playerData.x, playerData.targetZ - playerData.z);
-    
-    if (dist > 0.1) {
-      const ratio = Math.min(1, (speed * 0.016) / (dist || 1)); // 0.016 = 1/60fps
-      playerData.x += (playerData.targetX - playerData.x) * ratio;
-      playerData.z += (playerData.targetZ - playerData.z) * ratio;
-    } else {
-      playerData.x = playerData.targetX;
-      playerData.z = playerData.targetZ;
-    }
-    
+    // Az avatar mesh pozícióját egyszerűen frissítjük
     mesh.position.set(playerData.x, 0, playerData.z);
     mesh.rotation.y = playerData.angle;
   }
