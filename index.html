@@ -178,8 +178,11 @@ const STYLES={
  C:{ground:['#e8d3b4','#dfc9a8'],pave:['#cbb696','#f6e8cf','#eeddc0'],planters:true,awn:true,balcony:true,
     pal:{big:['#ff9a4d','#ff6f61','#35b8a8','#5d9cec','#ffd35c','#c38be0','#ff8fab','#fff1d6'],house:['#ffd35c','#ff9a6c','#7fd8c4','#ff6f61','#9cc4ff'],com:['#ff7b3d','#2fb3a6','#4f86d9','#ff5d5d'],roof:['#56607c','#667096'],tile:['#e8573f','#d9483a','#f08a45','#4f6fae']},trim:['#34456b','#fff6e0','#1f7f7a','#8a3550']},
  D:{ground:['#b7b9c4','#aeb0bc'],pave:['#8e909c','#e4e4ea','#d9d9e2'],planters:true,awn:true,toon:true,
-    pal:{big:['#f7a35c','#ef6f6c','#66c2b0','#7aa6dc','#f7d26a','#f3ead8','#b597d6'],house:['#f7d26a','#f7a35c','#f3ead8','#8fd3c1','#ef6f6c'],com:['#f0844c','#4fa9a0','#6a8fcc','#e86a62'],roof:['#4b5474','#5b6485'],tile:['#d9594c','#c24a40','#5a6a9a']},trim:['#2e3550','#fff6e0','#2e3550','#6a3548']}};
-const STYLE=STYLES[window.__style||'D'];
+    pal:{big:['#f7a35c','#ef6f6c','#66c2b0','#7aa6dc','#f7d26a','#f3ead8','#b597d6'],house:['#f7d26a','#f7a35c','#f3ead8','#8fd3c1','#ef6f6c'],com:['#f0844c','#4fa9a0','#6a8fcc','#e86a62'],roof:['#4b5474','#5b6485'],tile:['#d9594c','#c24a40','#5a6a9a']},trim:['#2e3550','#fff6e0','#2e3550','#6a3548']},
+ M:{ground:['#8a7d6f','#7b6e60'],pave:['#6a6560','#8a8278','#7a7268'],planters:true,awn:false,balcony:true,
+    pal:{big:['#9a8470','#8b7560','#c4b59a','#7a6a50','#9a8060','#6b5545','#b59880'],house:['#a89080','#9a7860','#b4a080','#8a6f50','#a88450'],com:['#7a6545','#9a7a50','#8a6a3a','#5a4a2a'],roof:['#4a3a30','#5a4a40','#3a2a20'],tile:['#7a4a35','#6a3a2f','#8a5a45','#4a3525']},trim:['#b89a80','#3a2a20','#8a7960','#5a4a3a'],sun:'#d9a860'},
+};
+const STYLE=STYLES[window.__style||'M'];
 'use strict';
 const $=id=>document.getElementById(id);
 const KRESZ=false; // KRESZ-értékelés, útvonal-utasítás, vizsga, parkolópálya: egyelőre kikapcsolva, csak séta és autózás
@@ -2070,11 +2073,11 @@ scene.environment=null;
 const C=h=>new THREE.Color(h).convertSRGBToLinear();
 // óra, ég teteje, horizont, napfény színe, erőssége, égi szórt fény, talajfény, erősség
 const KEYS=[
-  [0,'#0a1236','#1f2c60','#8fa8ff',.3,'#4a5ea8','#1c2038',.42],[4.6,'#111a45','#2c3570','#8fa8ff',.25,'#4a5ea8','#1c2038',.4],
-  [5.8,'#4159b0','#ff9a7a','#ff9a6a',.55,'#b9a0d8','#4a4058',.5],[6.8,'#63a0ea','#ffd0a0','#ffc48a',1.0,'#cfd8ff','#70685a',.55],
-  [9,'#3fa4f4','#c4ecff','#fff0d0',1.25,'#e6f4ff','#8a8a70',.6],[13,'#2b92f2','#b4e6ff','#fff8e8',1.35,'#eef8ff','#8f9078',.62],
-  [17,'#4597e8','#ffe2b0','#ffd694',1.2,'#e8e6ff','#86765e',.58],[18.8,'#4a5cb8','#ff8a5c','#ff8448',.8,'#c8a0d0','#544458',.5],
-  [20,'#202a6a','#7a4a86','#8fa8ff',.25,'#6a68b0','#24223c',.45],[24,'#0a1236','#1f2c60','#8fa8ff',.3,'#4a5ea8','#1c2038',.42]].map(k=>[k[0],C(k[1]),C(k[2]),C(k[3]),k[4],C(k[5]),C(k[6]),k[7]]);
+  [0,'#050a10','#141820','#6a7a9a',.20,'#2a3a68','#0a0810',.35],[4.6,'#080d16','#1a2230','#6a7a9a',.18,'#2a3a68','#0a0810',.33],
+  [5.8,'#1a2a60','#b87050','#9a6040',.40,'#8a7aa8','#2a2838',.40],[6.8,'#3a6aca','#c49870','#b88060',.85,'#a8b8c8','#504830',.45],
+  [9,'#1a6ad4','#949cb8','#b8a880',.85,'#a8b8c8','#5a6840',.48],[13,'#0a62c2','#8a9cb0','#a89880',.85,'#a8b8c0','#686850',.50],
+  [17,'#1a6acd','#c49860','#b48450',.88,'#b8b0c0','#605048',.48],[18.8,'#1a2a80','#b45a3c','#9a4828',.65,'#9a7a88','#342830',.42],
+  [20,'#080d18','#4a2a58','#6a7a9a',.18,'#3a4a78','#0a0810',.37],[24,'#050a10','#141820','#6a7a9a',.20,'#2a3a68','#0a0810',.35]].map(k=>[k[0],C(k[1]),C(k[2]),C(k[3]),k[4],C(k[5]),C(k[6]),k[7]]);
 const skyU={top:{value:new THREE.Color()},hor:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color()},stars:{value:0},moon:{value:0},grey:{value:0}};
 const skyDome=new THREE.Mesh(new THREE.SphereGeometry(20,32,20),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,
   vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
