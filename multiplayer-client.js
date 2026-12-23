@@ -135,7 +135,12 @@ class MultiplayerClient {
 
   createAvatarMesh(playerId, playerData) {
     try {
-      if (!window.THREE || !window.scene) return;
+      if (!window.THREE || !window.scene) {
+        console.error(`[MP] HIBA: Nincs THREE vagy scene!`);
+        return;
+      }
+      
+      console.log(`[MP] Avatar mesh létrehozás: playerId=${playerId}, name=${playerData.name}, pos=(${playerData.x}, ${playerData.z})`);
       
       const THREE = window.THREE;
       const group = new THREE.Group();
@@ -173,9 +178,9 @@ class MultiplayerClient {
       window.scene.add(group);
       this.remoteMeshes.set(playerId, group);
       
-      console.log(`[MP] Avatar létrehozva: ${playerData.name}`);
+      console.log(`[MP] Avatar létrehozva sikeresen: ${playerData.name}, pos=(${playerData.x}, ${playerData.z}), scene.children=${window.scene.children.length}`);
     } catch (e) {
-      console.error('[MP] Avatar hiba:', e.message);
+      console.error('[MP] Avatar hiba:', e.message, e.stack);
     }
   }
 
