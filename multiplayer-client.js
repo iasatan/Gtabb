@@ -219,6 +219,59 @@ class MultiplayerClient {
     }));
   }
 
+  showNotification(text, type) {
+    const logEl = document.getElementById('log');
+    if (!logEl) return;
+    
+    const msgEl = document.createElement('div');
+    msgEl.className = `msg ${type || ''}`;
+    msgEl.textContent = text;
+    msgEl.style.fontSize = '0.9em';
+    msgEl.style.opacity = '0.8';
+    
+    logEl.appendChild(msgEl);
+    logEl.scrollTop = logEl.scrollHeight;
+    
+    // Max 10 üzenet
+    while (logEl.children.length > 10) {
+      logEl.firstChild.remove();
+    }
+    
+    setTimeout(() => msgEl.remove(), 5000);
+  }
+
+  // Szövegbuborák megjelenítése a játékoson
+  showSpeechBubble(playerId, text, duration = 3000) {
+    const player = this.remotePlayers.get(playerId);
+    if (!player) return;
+    
+    // Bubble objektum hozzáadása a játékoshoz
+    if (!player.speechBubbles) {
+      player.speechBubbles = [];
+    }
+    
+    const bubble = {
+      text: text,
+      createdAt: Date.now(),
+      duration: duration,
+      visible: true
+    };
+    
+    player.speechBubbles.push(bubble);
+    
+    // Automatikus eltávolítás
+    setTimeout(() => {
+      bubble.visible = false;
+      player.speechBubbles = player.speechBubbles.filter(b => b.visible);
+    }, duration);
+  }
+
+  // Emotikonok megjelenítése szövegbuborásként
+  showEmote(playerId, emote) {
+    this.showSpeechBubble(playerId, emote, 2000);
+  }
+
+  // Chat üzenet hozzáadása és szövegbuborás megjelenítésével
   addChatMessage(msg) {
     const logEl = document.getElementById('log');
     if (!logEl) return;
@@ -239,32 +292,11 @@ class MultiplayerClient {
     while (logEl.children.length > 10) {
       logEl.firstChild.remove();
     }
-  }
-
-  showEmote(playerId, emote) {
-    // Emotikonok megjelenítése a játékoson (később 3D-s bubbleként)
-    console.log(`[MP] ${playerId} érzelmez: ${emote}`);
-  }
-
-  showNotification(text, type) {
-    const logEl = document.getElementById('log');
-    if (!logEl) return;
     
-    const msgEl = document.createElement('div');
-    msgEl.className = `msg ${type || ''}`;
-    msgEl.textContent = text;
-    msgEl.style.fontSize = '0.9em';
-    msgEl.style.opacity = '0.8';
-    
-    logEl.appendChild(msgEl);
-    logEl.scrollTop = logEl.scrollHeight;
-    
-    // Max 10 üzenet
-    while (logEl.children.length > 10) {
-      logEl.firstChild.remove();
+    // Szövegbuborák megjelenítése a játékoson (más játékosoknak)
+    if (msg.playerId !== this.playerId) {
+      this.showSpeechBubble(msg.playerId, msg.text, 4000);
     }
-    
-    setTimeout(() => msgEl.remove(), 5000);
   }
 
   // Remote játékosok interpolált pozíciójának lekérése (smooth mozgáshoz)
@@ -310,6 +342,50 @@ class MultiplayerClient {
       }
     });
     return nearby.sort((a, b) => a.distance - b.distance);
+  }
+
+  // Szövegbuborok renderelése a képernyőn
+  renderSpeechBubbles() {
+    const renderer = document.querySelector('canvas');
+    if (!renderer || !window.P) return;
+    
+    // Távolíts el régi buborékokat
+    const oldBubbles = document.querySelectorAll('.speech-bubble');
+    oldBubbles.forEach(b => b.remove());
+    
+    const viewport = renderer.getBoundingClientRect();
+    
+    // Renderelj minden szövegbuborát
+    this.remotePlayers.forEach((player, id) => {
+      if (!player.speechBubbles || player.speechBubbles.length === 0) return;
+      
+      player.speechBubbles.forEach((bubble, bubbleIndex) => {
+        if (!bubble.visible) return;
+        
+        // 3D pozícióból 2D képernyő pozícióba (közelítés)
+        const screenX = viewport.width * 0.5 + (player.x - window.P.x) * 2;
+        const screenY = viewport.height * 0.5 - (player.z - window.P.z) * 2;
+        
+        // Csak akkor jelenítsd meg, ha a képernyőn van
+        if (screenX < 0 || screenX > viewport.width || screenY < 0 || screenY > viewport.height) return;
+        
+        // Buborék elem létrehozása
+        const bubbleEl = document.createElement('div');
+        bubbleEl.className = 'speech-bubble';
+        bubbleEl.textContent = bubble.text;
+        bubbleEl.style.left = (screenX - 50) + 'px';
+        bubbleEl.style.top = (screenY - 60 - bubbleIndex * 30) + 'px';
+        
+        // Fade-out animáció
+        const elapsed = Date.now() - bubble.createdAt;
+        const remaining = bubble.duration - elapsed;
+        if (remaining < 500) {
+          bubbleEl.style.opacity = remaining / 500;
+        }
+        
+        document.body.appendChild(bubbleEl);
+      });
+    });
   }
 
   getPlayerList() {

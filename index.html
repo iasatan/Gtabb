@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KRESZ gyakorló – Miskolc</title>
+<title>Miskolc, a bűn városa</title>
 <meta name="claude:search" content="Offline, 3D-s, nyílt világú városi sandbox séta- és autóvezetéssel. OpenStreetMap-alapú helyszínek, 20 küldetéses VOID-kampány, helyi fórum, NPC-interakciók, mellékküldetések, gyűjtemények, események és helyi mentés; választható Miskolc vagy egy vagy több OSM-fájlból összeállított térkép.">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#111;color:#fff;font:14px/1.4 system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -32,6 +32,8 @@ body.touch #street{bottom:206px}
 #log{left:10px;top:92px;width:min(340px,44vw);pointer-events:none;background:none;padding:0}
 .msg{background:rgba(150,25,25,.93);border-radius:8px;padding:6px 10px;margin-bottom:6px}
 .msg.ok{background:rgba(25,110,55,.9)}
+.speech-bubble{position:absolute;background:rgba(255,255,255,.95);color:#000;padding:6px 10px;border-radius:6px;font-size:12px;white-space:nowrap;max-width:150px;word-wrap:break-word;border:1px solid rgba(0,0,0,.2);box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none;z-index:10}
+.speech-bubble::after{content:'';position:absolute;bottom:-8px;left:12px;width:0;height:0;border:4px solid transparent;border-top-color:rgba(255,255,255,.95)}
 </style>
 <div class="box" id="nav">Indulj el!</div>
 <div class="box" id="score"></div>
@@ -67,6 +69,10 @@ body.touch #score{font-size:11px;max-width:22vw}
 .activityItem button,.activityAction{font:inherit;margin:5px 6px 0 0;padding:7px 12px;border:1px solid #ffffff55;border-radius:7px;background:#ffffff20;color:#fff;cursor:pointer}
 body.touch #activity{font-size:13px}
 body.touch #activityCard{padding:10px}
+#chatInput{position:fixed;left:10px;bottom:10px;width:200px;padding:6px 8px;background:rgba(10,14,20,.9);color:#fff;border:1px solid #fff4;border-radius:6px;font-size:12px;font-family:inherit}
+#chatInput::placeholder{color:#aaa}
+#chatInput:focus{outline:none;border-color:#3f6}
+#menu #chatInput{display:none}
 @media (orientation:landscape){body.touch #nav{top:8px;max-width:26vw}body.touch #log{top:96px}}
 </style>
 <div id="touch">
@@ -99,7 +105,7 @@ body.touch #activityCard{padding:10px}
 #start{margin-top:12px;font-size:17px;padding:10px 28px;border:0;border-radius:8px;background:#2b7de9;color:#fff;cursor:pointer}
 </style>
 <div id="menu"><div id="card">
-<h1>KRESZ gyakorló – Miskolc</h1>
+<h1>Miskolc, a bűn városa</h1>
 <div id="result"></div>
 <div style="margin:6px 0">⏱️ Idő: <select id="tmode" class="opt"><option value="fast">gyors (1 nap = 12 perc)</option><option value="real">valós</option><option value="fixed">álló</option></select> <input type="range" id="tod" min="0" max="23.9" step="0.1" style="vertical-align:middle;width:min(240px,60vw)" aria-label="Napszak"></div>
 <p>Napszak: <button class="opt" id="oN">Nappal</button> Időjárás: <button class="opt" id="oR">Tiszta</button></p>
@@ -142,6 +148,8 @@ body.touch #activityCard{padding:10px}
   </div>
 </div>
 
+<input type="text" id="chatInput" placeholder="Üzenet írása (Enter) ..." aria-label="Chat üzenet">
+
 <script src="vendor/three.min.js"></script>
 <script src="mission-system.js"></script>
 <script src="models.js"></script>
@@ -149,7 +157,7 @@ body.touch #activityCard{padding:10px}
 <script src="multiplayer-init.js"></script>
 <div id="loader" style="position:fixed;inset:0;z-index:20;background:linear-gradient(#1b2735,#0b0f15);color:#fff;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;text-align:center;padding:20px">
   <div style="max-width:520px">
-    <h1 style="margin:0 0 6px">KRESZ gyakorló</h1>
+    <h1 style="margin:0 0 6px">Miskolc, a bűn városa</h1>
     <p style="opacity:.8;margin:0 0 20px">Melyik térképen vezetnél?</p>
     <button class="opt" id="mDef" style="font-size:17px;padding:12px 20px;margin:6px">🏙️ Miskolci vizsgakör</button>
     <button class="opt" id="mFile" style="font-size:17px;padding:12px 20px;margin:6px">📂 Saját .osm fájlok betallózása</button>
@@ -2576,7 +2584,7 @@ for(const [i,span] of Object.entries(bundledBridges)) DEFAULT_MAP.E[i].bridge=[s
       window.addEventListener('error',e=>{if(el('loader')){el('mMsg').textContent='Ezt a térképet nem sikerült felépíteni: '+e.message+' Frissítsd az oldalt, és próbálj másik kivágást.';}});
       let ok=false;s.textContent+='\nwindow.__ready=true;';document.body.appendChild(s);
       if(window.__ready){el('loader').remove();
-        const h=document.querySelector('h1');if(h&&name)h.textContent='KRESZ gyakorló – '+name;
+        const h=document.querySelector('h1');if(h&&name)h.textContent='Miskolc, a bűn városa – '+name;
         el('oMap').onclick=()=>location.reload();}
     },60);
   }
