@@ -115,13 +115,13 @@ class MultiplayerClient {
     const remote = {
       id: playerData.id,
       name: playerData.name,
-      x: 0,  // Az origin-nál kezdünk, nem a remote pozícióból
-      z: -20, // Kicsit előre a kamera előtt
-      angle: playerData.angle,
-      hp: playerData.hp,
-      anim: 'idle',
-      inVehicle: playerData.inVehicle,
-      vehicleId: playerData.vehicleId,
+      x: playerData.x || 0,  // Szerver pozíciójából, vagy origin
+      z: playerData.z || -20, // Szerver pozíciójából, vagy kamera elő
+      angle: playerData.angle || 0,
+      hp: playerData.hp || 100,
+      anim: playerData.anim || 'idle',
+      inVehicle: playerData.inVehicle || false,
+      vehicleId: playerData.vehicleId || null,
       speechBubbles: []
     };
     this.remotePlayers.set(playerData.id, remote);
