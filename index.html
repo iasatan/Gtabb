@@ -281,6 +281,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();
 window.scene=scene; // Globális referencia a multiplayer modulnak
+window.THREE=THREE; // Globális referencia a THREE objektumhoz
 scene.background=new THREE.Color(0x9ecbee);
 scene.fog=new THREE.Fog(0x9ecbee,90,260);
 const hemi=new THREE.HemisphereLight(0xffffff,0x556655,.85);scene.add(hemi);
