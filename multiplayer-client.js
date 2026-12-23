@@ -227,7 +227,12 @@ class MultiplayerClient {
 
   updateAvatarPosition(playerId, playerData) {
     const mesh = this.remoteMeshes.get(playerId);
-    if (!mesh) return;
+    if (!mesh) {
+      console.log(`[MP] updateAvatarPosition: mesh nem találva playerId=${playerId}`);
+      return;
+    }
+    
+    console.log(`[MP] updateAvatarPosition: playerId=${playerId}, pos=(${playerData.x}, ${playerData.z}), mesh.position=(${mesh.position.x}, ${mesh.position.z})`);
     
     // Smooth interpoláció
     const speed = 10; // m/s
