@@ -146,53 +146,16 @@ class MultiplayerClient {
       }
       
       const THREE = window.THREE;
-      const group = new THREE.Group();
-      group.name = `player_${playerId}`;
       
-      // DEBUG: nagy piros kocka a teszthez
-      const debugBoxGeo = new THREE.BoxGeometry(1, 2, 1);
-      const debugBoxMat = new THREE.MeshBasicMaterial({ color: 0xff0000 }); // Piros
-      const debugBox = new THREE.Mesh(debugBoxGeo, debugBoxMat);
-      debugBox.position.y = 1;
-      group.add(debugBox);
+      // DEBUG: nagy sárga gömb - garantáltan látható
+      const debugSphereGeo = new THREE.SphereGeometry(2, 16, 16);
+      const debugSphereMat = new THREE.MeshBasicMaterial({ color: 0xffff00, wireframe: false }); // Sárga
+      const debugSphere = new THREE.Mesh(debugSphereGeo, debugSphereMat);
+      debugSphere.position.set(playerData.x, 1, playerData.z);
+      window.scene.add(debugSphere);
+      this.remoteMeshes.set(playerId, debugSphere); // Közvetlenül a gömbét tároljuk
       
-      // Egyszerű avatar: kék gömb a fejhez, barna csatorna a testhez
-      const bodyGeo = new THREE.CylinderGeometry(0.3, 0.3, 1.2, 8);
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8b6b47 });
-      const body = new THREE.Mesh(bodyGeo, bodyMat);
-      body.position.y = 0.8;
-      group.add(body);
-      
-      const headGeo = new THREE.SphereGeometry(0.25, 8, 8);
-      const headMat = new THREE.MeshStandardMaterial({ color: 0x3366cc });
-      const head = new THREE.Mesh(headGeo, headMat);
-      head.position.y = 1.8;
-      group.add(head);
-      
-      // Név label
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#fff';
-      ctx.font = 'bold 32px Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText(playerData.name || `Játékos${playerId}`, 128, 40);
-      
-      const texture = new THREE.CanvasTexture(canvas);
-      const labelGeo = new THREE.PlaneGeometry(2, 0.5);
-      const labelMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true });
-      const label = new THREE.Mesh(labelGeo, labelMat);
-      label.position.y = 2.3;
-      group.add(label);
-      
-      group.position.set(playerData.x, 0, playerData.z);
-      group.rotation.y = playerData.angle;
-      
-      window.scene.add(group);
-      this.remoteMeshes.set(playerId, group);
-      
-      console.log(`[MP] Avatar létrehozva sikeresen: ${playerData.name}, pos=(${playerData.x}, ${playerData.z}), scene.children.length=${window.scene.children.length}, DEBUG: piros kocka hozzáadva`);
+      console.log(`[MP] DEBUG GÖMB létrehozva: pos=(${playerData.x}, ${playerData.z}), scene.children.length=${window.scene.children.length}`);
     } catch (e) {
       console.error('[MP] Avatar hiba:', e.message, e.stack);
     }
