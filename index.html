@@ -112,6 +112,7 @@ body.touch #activityCard{padding:10px}
 <tr><td><kbd>S</kbd> / <kbd>↓</kbd></td><td>fék (állva tolatás) · gyalog: hátra</td></tr>
 <tr><td><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></td><td>kormány · gyalog: fordulás</td></tr>
 <tr><td><kbd>Shift</kbd> (nyomva)</td><td>gyalog: futás</td></tr>
+<tr><td><kbd>Space</kbd></td><td>gyalog: ugrás; levegőben újra ugráskor egy követő lemarad</td></tr>
 <tr><td><kbd>Q</kbd> / <kbd>E</kbd></td><td>bal / jobb irányjelző</td></tr>
 <tr><td><kbd>Z</kbd> / <kbd>C</kbd> (nyomva)</td><td>körülnézés balra / jobbra (egérhúzással is)</td></tr>
 <tr><td><kbd>L</kbd></td><td>lámpa: ki → tompított → reflektor</td></tr>
@@ -558,7 +559,7 @@ const inJ=(x,z,j,pad=0)=>Math.hypot(x-j.x,z-j.z)<j.r+pad;
     return true;});}
 
 /* ---------- játékos ---------- */
-const P={x:0,z:0,h:0,v:0,steer:0,ind:0,indT:0,lim:50,link:null};
+const P={x:0,z:0,h:0,v:0,steer:0,ind:0,indT:0,lim:50,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false};
 let player=makeCar(0x1f6feb,'hero');   // az éppen (vagy utoljára) vezetett autó
 // a vezetőülés belső tere (kormány, ablaktörlő) abba az autóba költözik, amelyikbe beszállsz
 const CAB={cabin:player.cabin,steer:player.steer,M:player.M,paint:[]};
@@ -617,6 +618,20 @@ function walk(dt){
   const sp=key.run?6:2.2,turn=(key.right?1:0)-(key.left?1:0),f=(key.gas?1:0)-(key.brake?1:0);
   P.h=wrap(P.h+turn*2.6*dt);
   P.v+=((f>0?sp:1.4)*f-P.v)*Math.min(1,dt*10);
+  const G=10;
+  if(P.jumpQueued){
+    if(P.y>0&&followers.length){const f=followers.pop();scene.remove(f.g);}
+    P.vy=Math.sqrt(2*G);
+    P.jumpCount++;
+    P.jumpQueued=false;
+  }
+  P.y+=P.vy*dt-.5*G*dt*dt;
+  P.vy-=G*dt;
+  if(P.y<=0){
+    P.y=0;
+    P.vy=0;
+    P.jumpCount=0;
+  }
   const ox=P.x,oz=P.z,stuck=pedBlocked(ox,oz),nx=ox+Math.sin(P.h)*P.v*dt,nz=oz-Math.cos(P.h)*P.v*dt;
   if(stuck||!pedBlocked(nx,oz)) P.x=nx;   // tengelyenként: a fal mentén el lehet csúszni
   if(stuck||!pedBlocked(P.x,nz)) P.z=nz;
@@ -638,7 +653,7 @@ function toggleCar(){
     Object.assign(v,{x:P.x,z:P.z,h:P.h});
     const spot=[[-w,0],[w,0],[0,l],[0,-l]].map(([a,b])=>[P.x+r[0]*a+f[0]*b,P.z+r[1]*a+f[1]*b]).find(([x,z])=>!pedBlocked(x,z));
     if(!spot){msg('Itt nem tudsz kiszállni, nincs elég hely.');return;}
-    curV=null;P.x=spot[0];P.z=spot[1];Object.assign(P,{v:0,steer:0,ind:0,link:null});camH=P.h;
+    curV=null;P.x=spot[0];P.z=spot[1];Object.assign(P,{v:0,steer:0,ind:0,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false});camH=P.h;
     m.ind.forEach(a=>a.forEach(o=>o.visible=false));CAB.cabin.visible=false;m.ext.visible=true;m.g.visible=true;
     if(lamp){lamp=0;applyLight();}
     walker.visible=true;$('dash').style.display='none';
@@ -650,7 +665,7 @@ function toggleCar(){
     if(!r.still){msg('⏳ Várd meg, amíg a jármű megáll!');return;}
     if(r.tram){r.tram.robbed=true;sfx('bump');msg('🚋 Kiraboltad a villamost!',true);addFollower();return;}
     v=hijack(r.c);}
-  curV=v;player=v.m;Object.assign(P,{x:v.x,z:v.z,h:v.h,v:0,steer:0,ind:0});
+  curV=v;player=v.m;Object.assign(P,{x:v.x,z:v.z,h:v.h,v:0,steer:0,ind:0,y:0,vy:0,jumpCount:0,jumpQueued:false});
   player.g.add(CAB.cabin);CAB.cabin.visible=false;CAB.paint.forEach(o=>o.material.color.copy(C(player.col)));fitHeads(player);
   walker.visible=false;$('dash').style.display='';
   if(!v.own){v.own=true;msg('🔑 Elkötötted a járművet. F: kiszállás.',true);addFollower();}
@@ -1568,7 +1583,7 @@ $('oN').onclick=e=>{e.target.blur();toggleNight();};
 
 /* ---------- vizsga ---------- */
 function resetStats(){errors=0;good=0;streak=0;for(const k in errList)delete errList[k];for(const k in cool)delete cool[k];$('log').textContent='';}
-function toStart(){clearEvents();Object.assign(P,START,{v:0,steer:0,ind:0,lim:50});visit=null;task=null;cars.forEach(c=>spawn(c));}
+function toStart(){clearEvents();Object.assign(P,START,{v:0,steer:0,ind:0,lim:50,y:0,vy:0,jumpCount:0,jumpQueued:false});visit=null;task=null;cars.forEach(c=>spawn(c));}
 function startExam(){
   if(lot)toggleLot();resetStats();toStart();exam={left:420,points:100,severe:0,log:[]};
   $('result').innerHTML='';started=true;initAudio();pause(false);showScore();
@@ -1736,10 +1751,11 @@ $('oR').onclick=e=>{e.target.blur();toggleRain();};
 
 /* ---------- irányítás ---------- */
 const key={};
-const MAP={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyZ:'lookL',KeyY:'lookL',KeyC:'lookR',KeyQ:'indL',KeyE:'indR',KeyL:'lamp',KeyV:'wiper',KeyH:'lookB',KeyT:'view',KeyF:'enter',KeyJ:'journal',KeyU:'forum',KeyK:'photo',ShiftLeft:'run',ShiftRight:'run'};
+const MAP={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyZ:'lookL',KeyY:'lookL',KeyC:'lookR',KeyQ:'indL',KeyE:'indR',KeyL:'lamp',KeyV:'wiper',KeyH:'lookB',KeyT:'view',KeyF:'enter',KeyJ:'journal',KeyU:'forum',KeyK:'photo',ShiftLeft:'run',ShiftRight:'run',Space:'jump'};
 let paused=true, started=false;
 function setInd(v){P.ind=P.ind===v?0:v;P.indT=T;}
 function press(k,down){if(down&&!key[k]){
+    if(k==='jump'&&!curV)P.jumpQueued=true;
     if(k==='enter')toggleCar();
     if(k==='photo')performMissionAction('photo');
     if(k==='journal')openActivity('journal');
@@ -1855,7 +1871,7 @@ function render(dt){
   const blink=(T*1.4%1)<.5;
   if(curV){
     player.roll+=P.v*dt/.34;player.wheels.forEach((w,i)=>{w.rotation.x=-player.roll;w.rotation.y=i<2?-P.steer*.5:0;});
-    player.g.position.set(P.x,0,P.z);player.g.rotation.y=-P.h;
+    player.g.position.set(P.x,P.y,P.z);player.g.rotation.y=-P.h;
     player.ind[0].forEach(m=>m.visible=blink&&P.ind===-1);player.ind[1].forEach(m=>m.visible=blink&&P.ind===1);
   }
   beam.position.set(P.x+fx*2.1,.9,P.z+fz*2.1);beam.target.position.set(P.x+fx*14,lamp===2?.4:-.6,P.z+fz*14);
@@ -1867,15 +1883,15 @@ function render(dt){
   if(!curV){ // gyalog: szemmagasság, válla mögül vagy felülről
     const sw=Math.sin(stride)*WK.amp*.7;
     WK.legs[0].rotation.x=sw;WK.legs[1].rotation.x=-sw;WK.arms[0].rotation.x=-sw*.8;WK.arms[1].rotation.x=sw*.8;
-    walker.position.set(P.x,0,P.z);walker.rotation.y=-P.h;walker.visible=fview!==0;
+    walker.position.set(P.x,P.y,P.z);walker.rotation.y=-P.h;walker.visible=fview!==0;
     camH+=wrap(P.h-camH)*Math.min(1,dt*5);
-    if(fview===0){cam.position.set(P.x+fx*.12,1.68+Math.abs(Math.sin(stride))*.04*WK.amp,P.z+fz*.12);cam.rotation.set(-.06,-P.h+yaw,0);}
-    else if(fview===1){cam.position.set(P.x-Math.sin(camH)*4.2,2.5,P.z+Math.cos(camH)*4.2);cam.rotation.set(-.2,-camH,0);}
+    if(fview===0){cam.position.set(P.x+fx*.12,1.68+P.y+Math.abs(Math.sin(stride))*.04*WK.amp,P.z+fz*.12);cam.rotation.set(-.06,-P.h+yaw,0);}
+    else if(fview===1){cam.position.set(P.x-Math.sin(camH)*4.2,2.5+P.y,P.z+Math.cos(camH)*4.2);cam.rotation.set(-.2,-camH,0);}
     else {cam.position.set(P.x,22,P.z);cam.rotation.set(-Math.PI/2,-P.h,0);}
     renderer.render(scene,cam);
   } else if(view){
     cockpit.visible=false;player.g.visible=true;player.ext.visible=true;CAB.cabin.visible=false;
-    if(view===1){cam.position.set(P.x-fx*8.5,3.6,P.z-fz*8.5);cam.rotation.set(-.24,-P.h,0);}
+    if(view===1){cam.position.set(P.x-fx*8.5,3.6+P.y,P.z-fz*8.5);cam.rotation.set(-.24,-P.h,0);}
     else {cam.position.set(P.x,22,P.z);cam.rotation.set(-Math.PI/2,-P.h,0);}
     renderer.render(scene,cam);
   } else {
@@ -1901,7 +1917,6 @@ function render(dt){
     renderer.autoClear=false;renderer.clearDepth();renderer.render(hud,hudCam);
   }
   $('al').classList.toggle('on',P.ind===-1&&blink);$('ar').classList.toggle('on',P.ind===1&&blink);
-  
   $('spd').textContent=Math.round(Math.abs(P.v)*3.6);$('gear').textContent=P.v<-.05?'R':'D';
 }
 
