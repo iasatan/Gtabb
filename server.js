@@ -1,12 +1,30 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const WebSocket = require('ws');
 
-const PORT = process.env.PORT || 8888;
+const PORT = Number(process.env.PORT ?? 3000);
+const publicFiles = new Set([
+  'index.html',
+  'mission-system.js',
+  'models.js',
+  'multiplayer-client.js',
+  'multiplayer-init.js',
+  'Miskolc.osm',
+  'vendor/three.min.js',
+  'vendor/THREE-LICENSE.txt'
+]);
 
 // Statikus fájl szerver (HTTP)
 const server = http.createServer((req, res) => {
-  let filePath = path.join(__dirname, req.url === '/' ? 'index.html' : req.url);
+  const [pathname] = req.url.split('?', 1);
+  const file = pathname === '/' ? 'index.html' : pathname.slice(1);
+  if (!publicFiles.has(file)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('404: File not found');
+    return;
+  }
+  const filePath = path.join(__dirname, file);
   const ext = path.extname(filePath);
   
   const mimeTypes = {
@@ -17,7 +35,8 @@ const server = http.createServer((req, res) => {
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
     '.gif': 'image/gif',
-    '.osm': 'application/xml'
+    '.osm': 'application/xml',
+    '.txt': 'text/plain'
   };
   
   const contentType = mimeTypes[ext] || 'application/octet-stream';
@@ -34,15 +53,14 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`HTTP szerver fut: http://localhost:${PORT}/`);
-  console.log(`WebSocket elérhető: ws://localhost:${WS_PORT}/`);
+  const { port } = server.address();
+  console.log(`HTTP szerver fut: http://localhost:${port}/`);
+  console.log(`WebSocket elérhető: ws://localhost:${port}/ws`);
   console.log(`Multiplayer mód engedélyezve!`);
 });
 
 // WebSocket szerver - Multiplayer logika
-const WebSocket = require('ws');
-const WS_PORT = process.env.WS_PORT || 8889;
-const wss = new WebSocket.Server({ port: WS_PORT });
+const wss = new WebSocket.Server({ server, path: '/ws' });
 
 const players = new Map(); // playerId -> {name, x, z, angle, hp, inVehicle, ...}
 const chatHistory = [];

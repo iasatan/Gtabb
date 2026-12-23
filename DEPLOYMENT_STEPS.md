@@ -17,7 +17,7 @@
 
 2. **New Project Gomb**
    - Kattints: "New Project" / "Új Projekt"
-   - Environment: **Node.js** válaszd
+   - Válaszd a **Web service** típust és az ingyenes **Nano** csomagot.
    
 3. **GitHub Kapcsolat**
    - "Connect GitHub" kattintás
@@ -26,14 +26,12 @@
    - Branch: `main`
 
 4. **Deployment Konfiguráció**
-   - **Build Command:** `npm install`
-   - **Start Command:** `npm start`
+   - **Port:** `3000`
+   - **Build parancs és gyökérkönyvtár:** hagyd üresen; a repo gyökerében lévő `Dockerfile` végzi a buildet.
    - **Environment Variables:**
      ```
      NODE_ENV=production
      PORT=3000
-     WS_PORT=8889
-     MAX_CHAT_HISTORY=50
      ```
 
 5. **Deploy Gomb**
@@ -178,9 +176,8 @@ MAX_CHAT_HISTORY=20  # helyett 50-ből
 
 ### "WebSocket connection failed"
 ✅ Megoldás:
-1. Ellenőrizd a 8889-es port nyitva van
-2. Browser console (F12) → Network tab
-3. Lásd a WebSocket kapcsolat statuszt
+1. Böngésző (F12) → Network → WS: keresd a `/ws` kapcsolatot (várt státusz: `101`).
+2. Ellenőrizd, hogy a proxy továbbítja-e a WebSocket Upgrade kérést a `3000`-es portra.
 
 ### "Port already in use"
 ✅ Megoldás:
@@ -195,7 +192,7 @@ kill -9 [PID]
 ### "Module not found: ws"
 ✅ Megoldás:
 ```bash
-npm install ws
+npm ci
 ```
 
 ---
@@ -226,14 +223,11 @@ npm install ws
 
 ### Environment Variables
 - `NODE_ENV=production` → Production mode
-- `PORT=3000` → HTTP port
-- `WS_PORT=8889` → WebSocket port
+- `PORT=3000` → közös HTTP és WebSocket port
 - Többit a `.env.example` fájlban
 
 ### Ports
-- **3000** - HTTP szerver
-- **8889** - WebSocket szerver
-- Mindkettő nyitva kell legyen!
+- **3000** – a webapp és a `/ws` végpont közös portja. NextHubon a publikus HTTPS-címet használd.
 
 ### Logs
 - NextHub: Dashboard → Logs tab

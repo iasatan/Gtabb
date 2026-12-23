@@ -106,11 +106,9 @@ Deployment után:
 ```
 Böngésző (HTML/JS)
         ↓
-   HTTP (3000)  
+   HTTP + WebSocket /ws (3000)
         ↓
   Node.js Server
-        ↓
-  WebSocket (8889)
         ↓
    Multiplayer Szinkronizáció
 ```

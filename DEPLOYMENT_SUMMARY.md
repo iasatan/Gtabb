@@ -130,10 +130,8 @@ npm start
 │    (HTML + JS + WebSocket Client)       │
 └──────────────────┬──────────────────────┘
                    │
-         ┌─────────┴─────────┐
-         ↓                   ↓
-   HTTP (3000)        WebSocket (8889)
-         ↓                   ↓
+         HTTP + WebSocket /ws (3000)
+                   ↓
 ┌──────────────────────────────────────────┐
 │       Node.js Server (server.js)         │
 │  - Game state management                 │
@@ -154,8 +152,7 @@ npm start
 
 | Paraméter | Default | Min | Max | Leírás |
 |-----------|---------|-----|-----|--------|
-| `PORT` | 3000 | 1024 | 65535 | HTTP port |
-| `WS_PORT` | 8889 | 1024 | 65535 | WebSocket port |
+| `PORT` | 3000 | 1024 | 65535 | Közös HTTP és WebSocket port |
 | `MAX_CHAT_HISTORY` | 50 | 1 | 1000 | Tárolható üzenetek |
 | `WS_UPDATE_RATE` | 50 | 10 | 1000 | Update intervallum (ms) |
 | `NODE_ENV` | development | - | - | production / development |
@@ -203,7 +200,7 @@ npm start
 | Hiba | Oka | Megoldás |
 |------|-----|----------|
 | "Cannot connect to server" | URL rosszul, cache | Töröld a cache-t (Ctrl+Shift+Del) |
-| "WebSocket connection failed" | Port zárolva, proxy | Ellenőrizd 8889-es port |
+| "WebSocket connection failed" | A proxy nem továbbítja a WebSocket kérést | Ellenőrizd a `/ws` kapcsolatot (101) |
 | "Module not found: ws" | npm install hiányzik | `npm install` vagy redeploy |
 | "Port already in use" | Másik process használja | Leállítsd a másik process-t |
 | "Lassú szynchronizáció" | WS_UPDATE_RATE túl alacsony | Növeld meg 100-150 ms-ra |

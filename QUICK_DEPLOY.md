@@ -8,7 +8,7 @@
 1. https://dashboard.nexthub.hu/ → Sign In
 2. New Project
 3. GitHub: iasatan/Gtabb
-4. Environment: Node.js
+4. Web service → Nano → port: 3000; a build parancs maradjon üresen (Dockerfile)
 5. Deploy ✅
 ```
 
@@ -86,8 +86,8 @@ sudo certbot certonly --standalone -d gtabb.example.com
 # HTTP működik?
 curl http://localhost:3000/
 
-# WebSocket működik?
-curl http://localhost:3000/ -H "Upgrade: websocket"
+# WebSocket működik ugyanazon a porton?
+node test-multiplayer.js
 
 # Multi-player teszt?
 # 2+ böngésző fülre az URL-t
@@ -102,7 +102,7 @@ curl http://localhost:3000/ -H "Upgrade: websocket"
 |------|----------|
 | "Port already in use" | `lsof -i :3000` → `kill -9 [PID]` |
 | "Module not found" | `npm install` |
-| "WebSocket failed" | Ellenőrizd 8889-es port nyitva |
+| "WebSocket failed" | A Network → WS nézetben ellenőrizd a `/ws` kapcsolatot (101) |
 | "Cannot GET /" | Ellenőrizd index.html path |
 
 ---

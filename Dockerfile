@@ -10,10 +10,10 @@ WORKDIR /app
 RUN apk add --no-cache dumb-init
 
 # Copy package files
-COPY package*.json ./
+COPY package.json package-lock.json ./
 
 # Install dependencies (production only)
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 
 # Copy application code
 COPY server.js ./
@@ -26,11 +26,11 @@ COPY vendor/ ./vendor/
 COPY Miskolc.osm ./
 
 # Expose ports
-EXPOSE 3000 8889
+EXPOSE 3000
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD node -e "require('http').get('http://localhost:3000/', (r) => {if (r.statusCode !== 200) throw new Error(r.statusCode)})"
+    CMD node -e "require('http').get({host:'127.0.0.1',port:process.env.PORT || 3000}, r => {r.resume(); if (r.statusCode !== 200) process.exitCode = 1})"
 
 # Use dumb-init to run Node
 # This ensures proper signal handling and prevents zombie processes

@@ -27,22 +27,14 @@ Válassz a megoldások közül:
 3. Branch: `main`
 
 ### 3. Deployment Config
-1. **Environment**: Node.js
-2. **Build Command**:
-   ```
-   npm install
-   ```
-3. **Start Command**:
-   ```
-   npm start
-   ```
-4. **Environment Variables**:
+1. **Típus**: Web service; **instance**: Nano; **port**: `3000`.
+2. Hagyd üresen a gyökérkönyvtár és a build parancs mezőjét. A repo gyökerében lévő alapértelmezett `Dockerfile` futtatja az `npm ci`-t a verziózott lockfile alapján.
+3. **Környezeti változók**:
    ```
    NODE_ENV=production
    PORT=3000
-   WS_PORT=8889
-   MAX_CHAT_HISTORY=50
    ```
+4. A multiplayer a publikus URL `/ws` útvonalát használja (HTTPS esetén `wss://`). Nem kell külön port.
 
 ### 4. Deploy
 1. **Deploy** gomb
@@ -86,7 +78,7 @@ Válassz a megoldások közül:
 docker build -t gtabb-multiplayer .
 
 # Run container
-docker run -p 3000:3000 -p 8889:8889 gtabb-multiplayer
+docker run -p 3000:3000 gtabb-multiplayer
 
 # Or use docker-compose
 docker-compose up
@@ -100,7 +92,6 @@ docker pull [registry]/gtabb-multiplayer:latest
 # Run with environment
 docker run -d \
   -p 3000:3000 \
-  -p 8889:8889 \
   -e NODE_ENV=production \
   -e MAX_PLAYERS=20 \
   --name gtabb \
@@ -115,7 +106,7 @@ docker run -d \
 ### Előfeltételek
 - Linux/Mac/Windows szerver
 - Node.js v14+
-- Port 3000, 8889 nyitva
+- Egy alkalmazásport (alapból `3000`). HTTPS reverse proxy mögött csak a proxyt kell publikusan elérhetővé tenni.
 
 ### Telepítés
 
@@ -174,16 +165,6 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
     
-    # WebSocket Proxy
-    location /ws {
-        proxy_pass ws://localhost:8889;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "Upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    }
 }
 ```
 
@@ -249,8 +230,8 @@ docker logs gtabb -f
 # 1. HTTP elérhetőség
 curl http://localhost:3000/
 
-# 2. WebSocket port
-netstat -an | grep 8889
+# 2. HTTP és WebSocket ugyanazon a porton: mozgás és chat
+node test-multiplayer.js
 
 # 3. Teljes teszt
 npm run test
@@ -275,14 +256,12 @@ kill -9 [PID]
 ```
 
 ### "WebSocket connection failed"
-1. Ellenőrizd a 8889-es port nyitva van-e
-2. Reverse proxy WebSocket supportot kell támogassa
-3. Browser konzolon (F12) nézd az errorokat
+1. A böngésző Network → WS nézetében ellenőrizd a `/ws` kapcsolatot (várt státusz: `101`).
+2. Ellenőrizd, hogy a proxy átadja-e a WebSocket Upgrade kérést az alkalmazás `PORT` portjára.
 
 ### "Module not found"
 ```bash
-rm -rf node_modules package-lock.json
-npm install
+npm ci
 ```
 
 ### "Out of memory"
@@ -319,8 +298,7 @@ NODE_OPTIONS=--max_old_space_size=1024 npm start
 | Változó | Alapérték | Leírás |
 |---------|-----------|-------|
 | `NODE_ENV` | production | Node.js környezet |
-| `PORT` | 3000 | HTTP port |
-| `WS_PORT` | 8889 | WebSocket port |
+| `PORT` | 3000 | Közös HTTP és WebSocket port |
 | `MAX_CHAT_HISTORY` | 50 | Chat üzenetek max száma |
 | `WS_UPDATE_RATE` | 50 | Pozíció update frekvenciája (ms) |
 | `LOG_LEVEL` | info | Logging szint |

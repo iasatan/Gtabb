@@ -11,6 +11,9 @@
   "keywords": ["game", "multiplayer", "kresz", "miskolc"],
   "author": "",
   "license": "MIT",
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
   "engines": {
     "node": ">=14.0.0"
   }

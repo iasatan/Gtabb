@@ -20,9 +20,7 @@ class MultiplayerClient {
   connect() {
     // WebSocket URL - dinamikus szerver-host alapján
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.hostname;
-    const port = 8889; // Alapértelmezett WebSocket port
-    this.wsUrl = `${protocol}//${host}:${port}`;
+    this.wsUrl = `${protocol}//${window.location.host}/ws`;
     
     console.log('[MP] Csatlakozás szerverhez:', this.wsUrl);
     

@@ -26,7 +26,7 @@ echo "✅ npm $(npm -v)"
 # 2. Install dependencies
 echo ""
 echo "2️⃣ Függőségek telepítése..."
-npm install
+npm ci
 echo "✅ Telepítés kész"
 
 # 3. Build/validation
@@ -51,7 +51,6 @@ if [ ! -f .env ]; then
 # Server Configuration
 NODE_ENV=production
 PORT=3000
-WS_PORT=8889
 
 # WebSocket Settings
 WS_MAX_PLAYERS=20
@@ -91,9 +90,8 @@ echo "NextHub-hoz:"
 echo "  1. Kapcsolódj a NextHub dashboardhoz"
 echo "  2. New Project → GitHub repo"
 echo "  3. iasatan/Gtabb válaszd"
-echo "  4. Environment: Node.js"
-echo "  5. Build command: npm install"
-echo "  6. Start command: npm start"
+echo "  4. Web service, Dockerfile: alapértelmezett, port: 3000"
+echo "  5. Build parancs: hagyd üresen; a Dockerfile végzi a buildet"
 echo ""
 echo "Railway.app-hez:"
 echo "  1. railway.app → New Project"

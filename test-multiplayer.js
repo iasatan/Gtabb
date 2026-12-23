@@ -45,7 +45,7 @@ syntaxFiles.forEach(file => {
 console.log('\n📦 Package.json ellenőrzése...');
 try {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
-  const hasWsDep = pkg.name && pkg.version && pkg.scripts?.start;
+  const hasWsDep = pkg.name && pkg.version && pkg.scripts?.start && pkg.dependencies?.ws;
   checks.push({ name: 'Package.json válidos', pass: hasWsDep });
   console.log(hasWsDep ? '  ✅ Package.json válidos' : '  ❌ Package.json érvénytelen');
   
@@ -66,38 +66,95 @@ try {
 } catch (e) {
   checks.push({ name: 'ws csomag telepítve', pass: false });
   console.log('  ⚠️  ws csomag nincs telepítve');
-  console.log('     Futtatás: npm install ws');
+  console.log('     Futtatás: npm ci');
 }
 
-// 5. Szerver port ellenőrzése
-console.log('\n🔌 Port ellenőrzés...');
-const { createConnection } = require('net');
-const ports = [3000, 8889];
-let portCheckComplete = 0;
+// 5. HTTP és multiplayer ugyanazon a porton
+async function checkSharedPort() {
+  const assert = require('assert').strict;
+  const http = require('http');
+  const { spawn } = require('child_process');
+  const WebSocket = require('ws');
+  const child = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
+    env: { ...process.env, PORT: '0' },
+    stdio: ['ignore', 'pipe', 'inherit']
+  });
+  const clients = [];
+  let timeout;
+  try {
+    await Promise.race([
+      (async () => {
+        const port = await new Promise((resolve, reject) => {
+          let output = '';
+          child.stdout.on('data', chunk => {
+            output += chunk;
+            const match = output.match(/http:\/\/localhost:(\d+)\//);
+            if (match) resolve(Number(match[1]));
+          });
+          child.once('error', reject);
+          child.once('exit', code => reject(new Error(`server.js exit: ${code}`)));
+        });
+        const status = pathname => new Promise((resolve, reject) => {
+          http.get({ host: '127.0.0.1', port, path: pathname }, response => {
+            response.resume();
+            resolve(response.statusCode);
+          }).on('error', reject);
+        });
+        assert.equal(await status('/'), 200);
+        assert.equal(await status('/multiplayer-client.js?v=1'), 200);
+        assert.equal(await status('/package.json'), 404);
 
-ports.forEach(port => {
-  const sock = createConnection({ port, host: 'localhost' });
-  sock.on('connect', () => {
-    console.log(`  ⚠️  Port ${port} már használatban van (szerver lehet)`);
-    checks.push({ name: `Port ${port} szabad`, pass: false });
-    sock.destroy();
-    portCheckComplete++;
-  });
-  sock.on('error', () => {
-    console.log(`  ✅ Port ${port} szabad`);
-    checks.push({ name: `Port ${port} szabad`, pass: true });
-    portCheckComplete++;
-  });
-  sock.setTimeout(1000, () => {
-    console.log(`  ✅ Port ${port} szabad`);
-    checks.push({ name: `Port ${port} szabad`, pass: true });
-    portCheckComplete++;
-    sock.destroy();
-  });
-});
+        const nextMessage = (client, type) => new Promise((resolve, reject) => {
+          function onMessage(data) {
+            const message = JSON.parse(data);
+            if (message.type !== type) return;
+            client.off('message', onMessage);
+            client.off('error', reject);
+            resolve(message);
+          }
+          client.on('message', onMessage);
+          client.once('error', reject);
+        });
+        const connect = () => {
+          const client = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+          clients.push(client);
+          return client;
+        };
+        const first = connect();
+        const { playerId } = await nextMessage(first, 'init');
+        const second = connect();
+        const secondInit = await nextMessage(second, 'init');
+        assert.ok(secondInit.players.some(player => player.id === playerId));
+
+        const move = nextMessage(second, 'playerMove');
+        first.send(JSON.stringify({ type: 'move', x: 123, z: 456 }));
+        const position = await move;
+        assert.equal(position.playerId, playerId);
+        assert.equal(position.x, 123);
+        assert.equal(position.z, 456);
+
+        const chat = nextMessage(second, 'chat');
+        first.send(JSON.stringify({ type: 'chat', text: 'Szia!' }));
+        assert.equal((await chat).text, 'Szia!');
+      })(),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('HTTP/WebSocket timeout')), 5000);
+      })
+    ]);
+  } finally {
+    clearTimeout(timeout);
+    clients.forEach(client => client.terminate());
+    child.kill();
+  }
+}
 
 // 6. Összesítés
-setTimeout(() => {
+checkSharedPort().then(() => {
+  checks.push({ name: 'HTTP és WebSocket ugyanazon a porton', pass: true });
+}).catch(error => {
+  console.error(error);
+  checks.push({ name: 'HTTP és WebSocket ugyanazon a porton', pass: false });
+}).finally(() => {
   console.log('\n' + '='.repeat(50));
   console.log('📊 TESZT EREDMÉNYEK');
   console.log('='.repeat(50));
@@ -122,4 +179,4 @@ setTimeout(() => {
     console.log('\nTübb info: MULTIPLAYER_GUIDE.md vagy MULTIPLAYER_START.md\n');
     process.exit(1);
   }
-}, 2000);
+});
