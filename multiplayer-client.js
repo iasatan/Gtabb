@@ -135,26 +135,47 @@ class MultiplayerClient {
 
   createAvatarMesh(playerId, playerData) {
     try {
-      console.log(`[MP] createAvatarMesh meghívva: playerId=${playerId}, window.THREE=${!!window.THREE}, window.scene=${!!window.scene}`);
-      
-      if (!window.THREE || !window.scene) {
-        console.error(`[MP] Nincs THREE vagy scene! THREE=${!!window.THREE}, scene=${!!window.scene}`);
-        return;
-      }
+      if (!window.THREE || !window.scene) return;
       
       const THREE = window.THREE;
+      const group = new THREE.Group();
+      group.name = `player_${playerId}`;
       
       // DEBUG: nagy sárga gömb - garantáltan látható
       const debugSphereGeo = new THREE.SphereGeometry(2, 16, 16);
-      const debugSphereMat = new THREE.MeshBasicMaterial({ color: 0xffff00, wireframe: false }); // Sárga
+      const debugSphereMat = new THREE.MeshBasicMaterial({ color: 0xffff00, wireframe: false });
       const debugSphere = new THREE.Mesh(debugSphereGeo, debugSphereMat);
-      debugSphere.position.set(playerData.x, 1, playerData.z);
-      window.scene.add(debugSphere);
-      this.remoteMeshes.set(playerId, debugSphere); // Közvetlenül a gömbét tároljuk
+      debugSphere.position.y = 1;
+      group.add(debugSphere);
       
-      console.log(`[MP] DEBUG GÖMB létrehozva: pos=(${playerData.x}, ${playerData.z}), scene.children.length=${window.scene.children.length}`);
+      // Név label
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, 256, 64); // Black background
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 32px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(playerData.name || `Játékos${playerId}`, 128, 40);
+      
+      const texture = new THREE.CanvasTexture(canvas);
+      const labelGeo = new THREE.PlaneGeometry(4, 1);
+      const labelMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true });
+      const label = new THREE.Mesh(labelGeo, labelMat);
+      label.position.y = 3.5;
+      group.add(label);
+      
+      group.position.set(playerData.x, 0, playerData.z);
+      group.rotation.y = playerData.angle;
+      
+      window.scene.add(group);
+      this.remoteMeshes.set(playerId, group);
+      
+      console.log(`[MP] Avatar létrehozva: ${playerData.name}`);
     } catch (e) {
-      console.error('[MP] Avatar hiba:', e.message, e.stack);
+      console.error('[MP] Avatar hiba:', e.message);
     }
   }
 
