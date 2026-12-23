@@ -107,7 +107,7 @@ body.touch #activityCard{padding:10px}
 <button id="start">Indulás</button> <button class="opt" id="oP" style="margin-left:10px">🅿️ Parkolópálya</button> <button class="opt" id="oMap" style="margin-left:10px">🗺️ Másik térkép</button> <button class="opt" id="oE" style="margin-left:10px">🎓 Vizsgakör (7 perc)</button>
 <p>Gyalog indulsz a miskolci utcákon. Sétálj oda bármelyik parkoló autóhoz, és az <kbd>F</kbd> gombbal szállj be, majd ugyanígy ki.</p>
 <table>
-<tr><td><kbd>F</kbd></td><td>beszállás a közeli parkoló autóba / kiszállás</td></tr>
+<tr><td><kbd>F</kbd></td><td>beszállás / kiszállás; álló autó, busz elkötése, villamos kirablása (minden rablás után egy macska vagy Polandball követ)</td></tr>
 <tr><td><kbd>W</kbd> / <kbd>↑</kbd></td><td>gáz · gyalog: előre</td></tr>
 <tr><td><kbd>S</kbd> / <kbd>↓</kbd></td><td>fék (állva tolatás) · gyalog: hátra</td></tr>
 <tr><td><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></td><td>kormány · gyalog: fordulás</td></tr>
@@ -144,7 +144,6 @@ body.touch #activityCard{padding:10px}
 <script src="vendor/three.min.js"></script>
 <script src="mission-system.js"></script>
 <script src="models.js"></script>
-<script src="car-robbery.js"></script>
 <div id="loader" style="position:fixed;inset:0;z-index:20;background:linear-gradient(#1b2735,#0b0f15);color:#fff;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;text-align:center;padding:20px">
   <div style="max-width:520px">
     <h1 style="margin:0 0 6px">KRESZ gyakorló</h1>
@@ -572,11 +571,10 @@ const START={x:P.x,z:P.z,h:P.h,link:P.link};
 /* ---------- gyalogos játékos, beszállás ---------- */
 const vehicles=[];          // beszállható (parkoló vagy otthagyott) autók
 let curV=null, fview=1, stride=0;   // curV: amelyik autóban ülsz (null: gyalog vagy)
-const robberySystem=new CarRobberySystem();  // car robbery with followers
 function addVehicle(m,x,z,h){m.g.position.set(x,0,z);m.g.rotation.y=-h;const v={m,x,z,h};vehicles.push(v);return v;}
 { // a saját autó a járdaszélen parkol, te mögötte állsz a járdán
   const L=START.link,r=[Math.cos(P.h),Math.sin(P.h)],f=[Math.sin(P.h),-Math.cos(P.h)],o=halfW(L.e)-L.offs[L.offs.length-1]+.55;
-  addVehicle(player,P.x+r[0]*o,P.z+r[1]*o,P.h);
+  addVehicle(player,P.x+r[0]*o,P.z+r[1]*o,P.h).own=true;
   P.x+=r[0]*(o+.45)-f[0]*3.4;P.z+=r[1]*(o+.45)-f[1]*3.4;P.link=null;
 }
 let camH=P.h;
@@ -646,18 +644,21 @@ function toggleCar(){
     walker.visible=true;$('dash').style.display='none';
     return;
   }
-  const v=nearestVehicle();
-  if(!v){msg('Nincs autó a közelben. Sétálj oda egy parkoló autóhoz!');return;}
+  let v=nearestVehicle();
+  if(!v){const r=robTarget();
+    if(!r){msg('Nincs jármű a közelben. Sétálj oda egy autóhoz, buszhoz vagy villamoshoz!');return;}
+    if(!r.still){msg('⏳ Várd meg, amíg a jármű megáll!');return;}
+    if(r.tram){r.tram.robbed=true;sfx('bump');msg('🚋 Kiraboltad a villamost!',true);addFollower();return;}
+    v=hijack(r.c);}
   curV=v;player=v.m;Object.assign(P,{x:v.x,z:v.z,h:v.h,v:0,steer:0,ind:0});
   player.g.add(CAB.cabin);CAB.cabin.visible=false;CAB.paint.forEach(o=>o.material.color.copy(C(player.col)));fitHeads(player);
   walker.visible=false;$('dash').style.display='';
-  robberySystem.recordVehicleTheft(v);
-  const followerCount=robberySystem.getFollowerCount();
-  const followersList=robberySystem.getFollowersList();
-  msg('🚗 Beszálltál. F: kiszállás. Követők: '+followerCount+' ('+followersList+')',true);
+  if(!v.own){v.own=true;msg('🔑 Elkötötted a járművet. F: kiszállás.',true);addFollower();}
+  else msg('🚗 Beszálltál. F: kiszállás.',true);
 }
 function hint(){
-  const action=!curV&&missionPrompt(),t=curV?'🚗 <b>F</b>: kiszállás'+(Math.abs(P.v)>1.5?' <small>(előbb állj meg)</small>':''):action|| (nearestVehicle()?'🚪 <b>F</b>: beszállás':'🚶 Gyalog vagy. Sétálj oda egy parkoló autóhoz!');
+  const near=!curV&&nearestVehicle(),r=!curV&&!near&&robTarget();
+  const action=!curV&&missionPrompt(),t=curV?'🚗 <b>F</b>: kiszállás'+(Math.abs(P.v)>1.5?' <small>(előbb állj meg)</small>':''):action||(near?(near.own?'🚪 <b>F</b>: beszállás':'🔑 <b>F</b>: autó elkötése'):r?(r.still?(r.tram?'🚋 <b>F</b>: villamos kirablása':'🔑 <b>F</b>: jármű elkötése'):'⏳ Várd meg, amíg a jármű megáll'):'🚶 Gyalog vagy. Sétálj oda egy autóhoz!');
   if(t!==hint.t){hint.t=t;$('nav').innerHTML=t;}
 }
 // KRESZ nélkül csak az utcanevet és a sávot követjük (a forgalom elsőbbségéhez)
@@ -905,7 +906,6 @@ function drawMap(){
   g.translate(w/2,oy);g.rotate(rot);g.scale(k,k);g.drawImage(mapCv,BX[0]-cx,BZ[0]-cz,BX[1]-BX[0],BZ[1]-BZ[0]);
   if(task){const a=along(task.out.p,task.out.c,Math.min(25,task.out.len));g.fillStyle='#3f6';g.beginPath();g.arc(a.x-cx,a.z-cz,Math.max(8,7/k),0,7);g.fill();}
   g.fillStyle='#ffe14d';for(const v of vehicles) if(v!==curV&&Math.abs(v.x-cx)<500&&Math.abs(v.z-cz)<500){g.beginPath();g.arc(v.x-cx,v.z-cz,Math.max(1.6,2.6/k),0,7);g.fill();}
-  g.fillStyle='#ff6b6b';for(const follower of robberySystem.getFollowerPositions()){if(Math.abs(follower.x-cx)<500&&Math.abs(follower.z-cz)<500){g.beginPath();g.arc(follower.x-cx,follower.z-cz,Math.max(1.2,2/k),0,7);g.fill();}}
   const missionTarget=missionSystem&&missionSystem.target(),worldEvent=missionSystem&&missionSystem.event(),questPoint=missionTarget||worldEvent&&worldEvent.target;
   if(questPoint){g.fillStyle=missionTarget?'#ff4fd8':'#51e6ff';g.beginPath();g.arc(questPoint.x-cx,questPoint.z-cz,Math.max(3,5/k),0,7);g.fill();}
   g.setTransform(1,0,0,1,0,0);
@@ -1377,6 +1377,61 @@ function updateTrams(dt){
 }
 const inCar=(x,z,o,hl,hw)=>{const dx=x-o.x,dz=z-o.z,f=dx*Math.sin(o.h)-dz*Math.cos(o.h),r=dx*Math.cos(o.h)+dz*Math.sin(o.h);return Math.abs(f)<hl&&Math.abs(r)<hw;};
 const tramHit=()=>{const F=fv(P.h),R=rv(P.h);return trams.some(tr=>tr.pos.some(o=>Math.abs(o.x-P.x)+Math.abs(o.z-P.z)<12&&[[2,.8],[2,-.8],[-2,.8],[-2,-.8],[0,.9],[0,-.9],[2.1,0],[-2.1,0]].some(([f,r])=>inCar(P.x+F[0]*f+R[0]*r,P.z+F[1]*f+R[1]*r,o,3.05,1.22))));};
+
+/* ----- járműlopás: megállt autó, busz vagy villamos; minden lopás után új követő ----- */
+function robTarget(){ // {c|tram, still}: a legközelebbi forgalmi jármű, ami mellett állsz
+  let best=null,bd=1.6;
+  for(const c of cars){if(!c.L||Math.abs(c.x-P.x)>14||Math.abs(c.z-P.z)>14)continue;
+    const d=carDist(P.x,P.z,c.x,c.z,c.h,c.m.len,c.m.wid||2.55);if(d<bd){bd=d;best={c,still:Math.abs(c.v||0)<.5};}}
+  for(const tr of trams){if(tr.robbed&&tr.v>2)tr.robbed=false;if(tr.robbed)continue;
+    for(const o of tr.pos){if(Math.abs(o.x-P.x)>10||Math.abs(o.z-P.z)>10)continue;const d=carDist(P.x,P.z,o.x,o.z,o.h,SEG,2.45);if(d<bd){bd=d;best={tram:tr,still:tr.v<.3||tr.wait>0};}}}
+  return best;
+}
+function hijack(c){ // a forgalomból kivett jármű beszállható autó lesz
+  cars.splice(cars.indexOf(c),1);if(c.bus)buses.splice(buses.indexOf(c),1);
+  const m=c.m;m.ind.forEach(a=>a.forEach(o=>o.visible=false));
+  if(!m.ext){const ext=new THREE.Group();while(m.g.children.length)ext.add(m.g.children[0]);m.g.add(ext);m.ext=ext;}
+  m.wid=m.wid||2.55;if(m.col===undefined)m.col=0xffffff;m.g.visible=true;m.g.position.y=0;
+  if(!c.bus){const n={m:makeCar(pick(CC))};cars.push(n);spawn(n,80);if(!n.L){cars.pop();scene.remove(n.m.g);}}
+  return addVehicle(m,c.x,c.z,c.h);
+}
+const followers=[], fMat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.7});
+function makePolandball(){
+  const g=new THREE.Group(),body=new THREE.Group(),r=.38,half=(c,a)=>new THREE.Mesh(new THREE.SphereGeometry(r,20,10,0,Math.PI*2,a,Math.PI/2),fMat(c));
+  body.add(half(0xffffff,0),half(0xdc143c,Math.PI/2));
+  for(const s of [-1,1]){const o=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),fMat(0x111111)),e=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),fMat(0xffffff));
+    o.scale.set(1,1.3,.45);e.scale.set(1,1.3,.5);o.position.set(s*.13,.05,-r*.88);e.position.set(s*.13,.05,-r*.93);body.add(o,e);}
+  body.position.y=r;g.add(body);return {g,body,r};
+}
+function makeCat(){
+  const m=fMat(pick([0xf08a24,0x3a3a3a,0x9a9a9a,0xf2e6d0])),g=new THREE.Group(),body=new THREE.Group();
+  const b=(w,h,d,x,y,z,mm=m)=>{const o=new THREE.Mesh(boxG,mm);o.scale.set(w,h,d);o.position.set(x,y,z);body.add(o);return o;};
+  b(.26,.22,.5,0,.3,0);b(.24,.22,.22,0,.46,-.3);
+  const legs=[[-.08,-.17],[.08,-.17],[-.08,.17],[.08,.17]].map(([x,z])=>b(.07,.2,.07,x,.1,z));
+  for(const s of [-1,1]){const ear=new THREE.Mesh(new THREE.ConeGeometry(.05,.1,4),m);ear.position.set(s*.07,.61,-.3);body.add(ear);b(.04,.04,.02,s*.06,.49,-.415,fMat(0x2fbf4f));}
+  const tail=b(.05,.05,.32,0,.42,.32);tail.rotation.x=-.8;
+  g.add(body);return {g,body,legs,tail};
+}
+function addFollower(){
+  const cat=Math.random()<.5,f=cat?makeCat():makePolandball(),lead=followers[followers.length-1]||P,b=fv(lead.h),d=followers.length?1.6:3+(curV?player.len/2:0);
+  Object.assign(f,{cat,x:lead.x-b[0]*d,z:lead.z-b[1]*d,h:lead.h,ph:Math.random()*6});
+  f.g.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(f.g);followers.push(f);
+  msg((cat?'🐱 Egy macska':'🇵🇱 Egy Polandball')+' csatlakozott hozzád! Követők: '+followers.length,true);
+}
+function updateFollowers(dt){ // libasor: az első 3 m-rel mögötted (autóban a hátsó lökhárító mögött), a többi egymás mögött
+  let lx=P.x,lz=P.z,gap=3+(curV?player.len/2:0),near=curV?player.len/2+1:.8;
+  for(const f of followers){
+    const dx=f.x-lx,dz=f.z-lz,d=Math.hypot(dx,dz)||1e-3,ox=f.x,oz=f.z;
+    if(d>gap||d<near){const k=(d>gap?gap:near)/d;f.x=lx+dx*k;f.z=lz+dz*k;}
+    const sp=Math.hypot(f.x-ox,f.z-oz)/Math.max(dt,1e-3),hop=Math.min(1,sp/2);
+    if(sp>.2) f.h=Math.atan2(lx-f.x,-(lz-f.z));
+    f.ph+=dt*Math.min(sp,12)*2.2;
+    f.g.position.set(f.x,0,f.z);f.g.rotation.y=-f.h;
+    if(f.cat){const s=Math.sin(f.ph)*.6*hop;f.legs.forEach((l,i)=>l.rotation.x=i%3?s:-s);f.tail.rotation.z=Math.sin(T*3+f.ph)*.4;}
+    else f.body.position.y=f.r+Math.abs(Math.sin(f.ph))*.18*hop;
+    lx=f.x;lz=f.z;gap=1.6;near=.9;
+  }
+}
 
 /* ----- szirénázó mentő és kiszaladó gyerek ----- */
 const amb=(()=>{const t=toyCar('ambulance',0xf4f4f4),g=new THREE.Group();g.userData.noInk=true;g.add(t.g);
@@ -2153,7 +2208,7 @@ if(STYLE.toon){ // képregény: lépcsős árnyalás és sötét körvonalak
 }
 for(const t of [rt,...sides.map(m=>m.t)]) t.texture.encoding=THREE.sRGBEncoding;
 dayApply();
-function step(dt){T+=dt;if(curV)drive(dt);else walk(dt);if(KRESZ){judgeLamp(dt);judgeRain(dt);}if(lot){updateLot(dt);return;}robberySystem.update(curV);updatePeds(dt);updateCars(dt);updateLife(dt);if(KRESZ){judge(dt);updateTask();}else{track();hint();}missionSystem.update(P,dt,tod);updateMissionVisual();updateLamps();}
+function step(dt){T+=dt;if(curV)drive(dt);else walk(dt);updateFollowers(dt);if(KRESZ){judgeLamp(dt);judgeRain(dt);}if(lot){updateLot(dt);return;}updatePeds(dt);updateCars(dt);updateLife(dt);if(KRESZ){judge(dt);updateTask();}else{track();hint();}missionSystem.update(P,dt,tod);updateMissionVisual();updateLamps();}
 showScore();updateLamps();applyLight();setVolume(volume);
 if(!KRESZ){for(const id of ['score','lim','oP','oE'])$(id).style.display='none';$('dash').style.display='none';hint();}
 let last=performance.now(),frameN=0;
