@@ -280,6 +280,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();
+window.scene=scene; // Globális referencia a multiplayer modulnak
 scene.background=new THREE.Color(0x9ecbee);
 scene.fog=new THREE.Fog(0x9ecbee,90,260);
 const hemi=new THREE.HemisphereLight(0xffffff,0x556655,.85);scene.add(hemi);
@@ -1964,6 +1965,10 @@ function resize(){
 addEventListener('resize',resize);resize();
 let yaw=0, view=0, ride=0, jolt=-9;
 function render(dt){
+  // Multiplayer update
+  if (typeof window.updateMultiplayer === 'function') window.updateMultiplayer();
+  if (typeof window.renderRemotePlayers === 'function') window.renderRemotePlayers();
+  
   const want=(curV?view:fview)?0:key.lookB?Math.PI*.98:key.lookL?1.55:key.lookR?-1.55:-dragYaw;
   yaw+=(want-yaw)*Math.min(1,dt*9);
   if(yaw>.7&&yaw<2.3) look.l=T; if(yaw<-.7) look.r=T;

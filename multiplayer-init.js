@@ -39,17 +39,21 @@
       return;
     }
     
+    // Játékos nevének lekérése AZONNAL (még mielőtt csatlakozunk)
+    const playerName = getPlayerName();
+    console.log(`[MP] Játékos neve beállítva: ${playerName}`);
+    
     multiplayer = new MultiplayerClient({});
+    multiplayer.playerNameToSet = playerName; // Tárolj el a nevet
     multiplayer.connect();
     
     // Játékos nevének beállítása csatlakozás után
     setTimeout(() => {
       if (multiplayer.connected && multiplayer.playerId) {
-        const playerName = getPlayerName();
         multiplayer.setPlayerName(playerName);
-        console.log(`[MP] Játékos neve: ${playerName}`);
+        console.log(`[MP] Játékos neve elküldve a szervernek: ${playerName}`);
       }
-    }, 500);
+    }, 1000);
     
     console.log('[MP] Multiplayer inicializálva');
   };
@@ -80,24 +84,15 @@
   window.renderRemotePlayers = function() {
     if (!multiplayer) return;
     
+    // Avatar pozícióinak frissítése
+    multiplayer.remotePlayers.forEach((player, playerId) => {
+      if (window.THREE && window.scene) {
+        multiplayer.updateAvatarPosition(playerId, player);
+      }
+    });
+    
     // Szövegbubokok renderelése
     multiplayer.renderSpeechBubbles();
-    
-    // Az index.html Three.js scene-ből hívandó
-    // Megjegyzés: Ez az alapinfra, valódi 3D renderelés szükséges
-    const nearby = multiplayer.getRemotePlayersNear(
-      window.P?.x || 0,
-      window.P?.z || 0,
-      100 // 100m range
-    );
-    
-    nearby.forEach(player => {
-      // TODO: 3D modell renderelése a térkép scene-ben
-      // - Avatar mesh létrehozása
-      // - HP csík kijelzése
-      // - Név label megjelenítése
-      // - Szövegbuborok megjelenítése
-    });
   };
   
   // Chat integráció
@@ -112,11 +107,23 @@
     const chatInput = document.getElementById('chatInput');
     if (!chatInput) return;
     
-    chatInput.addEventListener('keypress', (e) => {
+    // Megakadályozza, hogy a játék vezérlés benyomódjon chat közben
+    chatInput.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      
       if (e.key === 'Enter' && chatInput.value.trim() !== '') {
         window.sendChatMessage(chatInput.value);
         chatInput.value = '';
+        chatInput.blur(); // Távolítsd el a fókuszt a játékhoz
+      } else if (e.key === 'Escape') {
+        chatInput.value = '';
+        chatInput.blur();
       }
+    });
+    
+    // Megakadályozza a keyup eventeket is
+    chatInput.addEventListener('keyup', (e) => {
+      e.stopPropagation();
     });
   };
   

@@ -15,6 +15,8 @@ class MultiplayerClient {
     this.updateInterval = 100; // 100ms között küldjük a saját pozíciót
     this.chatVisible = false;
     this.playerList = new Map();
+    this.remoteMeshes = new Map(); // playerId -> Three.js mesh
+    this.scene = null; // A fő Three.js scene hivatkozása
   }
 
   connect() {
@@ -122,13 +124,76 @@ class MultiplayerClient {
       vehicleId: playerData.vehicleId,
       targetX: playerData.x,
       targetZ: playerData.z,
-      targetAngle: playerData.angle
+      targetAngle: playerData.angle,
+      speechBubbles: []
     };
     this.remotePlayers.set(playerData.id, remote);
     this.playerList.set(playerData.id, playerData.name);
+    
+    // Three.js scene-ben avatar létrehozása
+    if (window.THREE && window.scene) {
+      this.createAvatarMesh(playerData.id, remote);
+    }
+  }
+
+  createAvatarMesh(playerId, playerData) {
+    try {
+      if (!window.THREE || !window.scene) return;
+      
+      const THREE = window.THREE;
+      const group = new THREE.Group();
+      group.name = `player_${playerId}`;
+      
+      // Egyszerű avatar: kék gömb a fejhez, barna csatorna a testhez
+      const bodyGeo = new THREE.CylinderGeometry(0.3, 0.3, 1.2, 8);
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8b6b47 });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 0.8;
+      group.add(body);
+      
+      const headGeo = new THREE.SphereGeometry(0.25, 8, 8);
+      const headMat = new THREE.MeshStandardMaterial({ color: 0x3366cc });
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.y = 1.8;
+      group.add(head);
+      
+      // Név label
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 32px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(playerData.name || `Játékos${playerId}`, 128, 40);
+      
+      const texture = new THREE.CanvasTexture(canvas);
+      const labelGeo = new THREE.PlaneGeometry(2, 0.5);
+      const labelMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true });
+      const label = new THREE.Mesh(labelGeo, labelMat);
+      label.position.y = 2.3;
+      group.add(label);
+      
+      group.position.set(playerData.x, 0, playerData.z);
+      group.rotation.y = playerData.angle;
+      
+      window.scene.add(group);
+      this.remoteMeshes.set(playerId, group);
+      
+      console.log(`[MP] Avatar létrehozva: ${playerData.name}`);
+    } catch (e) {
+      console.error('[MP] Avatar hiba:', e.message);
+    }
   }
 
   removeRemotePlayer(playerId) {
+    // Three.js mesh eltávolítása
+    if (this.remoteMeshes.has(playerId) && window.scene) {
+      const mesh = this.remoteMeshes.get(playerId);
+      window.scene.remove(mesh);
+      this.remoteMeshes.delete(playerId);
+    }
+    
     this.remotePlayers.delete(playerId);
     this.playerList.delete(playerId);
   }
@@ -142,7 +207,31 @@ class MultiplayerClient {
       player.anim = msg.anim;
       player.inVehicle = msg.inVehicle;
       player.vehicleId = msg.vehicleId;
+      
+      // Avatar frissítése
+      this.updateAvatarPosition(msg.playerId, player);
     }
+  }
+
+  updateAvatarPosition(playerId, playerData) {
+    const mesh = this.remoteMeshes.get(playerId);
+    if (!mesh) return;
+    
+    // Smooth interpoláció
+    const speed = 10; // m/s
+    const dist = Math.hypot(playerData.targetX - playerData.x, playerData.targetZ - playerData.z);
+    
+    if (dist > 0.1) {
+      const ratio = Math.min(1, (speed * 0.016) / (dist || 1)); // 0.016 = 1/60fps
+      playerData.x += (playerData.targetX - playerData.x) * ratio;
+      playerData.z += (playerData.targetZ - playerData.z) * ratio;
+    } else {
+      playerData.x = playerData.targetX;
+      playerData.z = playerData.targetZ;
+    }
+    
+    mesh.position.set(playerData.x, 0, playerData.z);
+    mesh.rotation.y = playerData.angle;
   }
 
   updatePositions(positions) {
