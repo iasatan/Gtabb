@@ -22,6 +22,8 @@ COPY multiplayer-init.js ./
 COPY index.html ./
 COPY models.js ./
 COPY mission-system.js ./
+COPY map-tiles.js ./
+COPY tiles/ ./tiles/
 COPY vendor/ ./vendor/
 COPY Miskolc.osm ./
 

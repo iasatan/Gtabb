@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node validate-fixes.js"
+    "test": "node mission-system.test.js"
   },
   "keywords": ["game", "multiplayer", "kresz", "miskolc"],
   "author": "",

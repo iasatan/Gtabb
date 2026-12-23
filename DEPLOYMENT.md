@@ -14,6 +14,12 @@ Válassz a megoldások közül:
 
 ---
 
+## 🗺️ Térkép-csempék
+
+Az alapértelmezett miskolci térkép a `tiles/miskolc/` mappában van: `core.json` (utak, parkok, épület-befoglalók) és 1×1 km-es `<i>_<j>.json` épület-csempék. Induláskor csak a közeli csempe töltődik be, a többi akkor, ha a játékos 100 m-re megközelíti. A fájlokat a szervernek (`npm start`) ki kell szolgálnia – a `file://` megnyitás nem működik az alaptérképpel. Egyedi `.osm` térképet a böngésző a memóriában csempéz (`map-tiles.js`). Új csempekészlet: `node tools/split-map.js` (egy beágyazott `DEFAULT_MAP`-ból).
+
+---
+
 ## 🎯 Leggyorsabb: NextHub (Ajánlott)
 
 ### 1. GitHub Kapcsolat

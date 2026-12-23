@@ -1,12 +1,14 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const WebSocket = require('ws');
 
 const PORT = Number(process.env.PORT ?? 3000);
 const publicFiles = new Set([
   'index.html',
   'mission-system.js',
+  'map-tiles.js',
   'models.js',
   'multiplayer-client.js',
   'multiplayer-init.js',
@@ -14,12 +16,14 @@ const publicFiles = new Set([
   'vendor/three.min.js',
   'vendor/THREE-LICENSE.txt'
 ]);
+// a beépített térkép csempéi (tools/split-map.js): tiles/miskolc/core.json, tiles/miskolc/<i>_<j>.json
+const tileFile = /^tiles\/miskolc\/(core|-?\d+_-?\d+)\.json$/;
 
 // Statikus fájl szerver (HTTP)
 const server = http.createServer((req, res) => {
   const [pathname] = req.url.split('?', 1);
   const file = pathname === '/' ? 'index.html' : pathname.slice(1);
-  if (!publicFiles.has(file)) {
+  if (!publicFiles.has(file) && !tileFile.test(file)) {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('404: File not found');
     return;
@@ -45,6 +49,15 @@ const server = http.createServer((req, res) => {
     if (err) {
       res.writeHead(404, { 'Content-Type': 'text/plain' });
       res.end('404: File not found');
+      return;
+    }
+    // a szöveges fájlok (főleg a térképcsempék) tömörítve mennek, ha a böngésző kéri
+    if (/gzip/.test(req.headers['accept-encoding'] || '') && /^(text|application\/(javascript|json|xml))/.test(contentType)) {
+      zlib.gzip(content, (zerr, gz) => {
+        if (zerr) { res.writeHead(200, { 'Content-Type': contentType }); res.end(content); return; }
+        res.writeHead(200, { 'Content-Type': contentType, 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' });
+        res.end(gz);
+      });
       return;
     }
     res.writeHead(200, { 'Content-Type': contentType });
