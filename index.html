@@ -144,6 +144,7 @@ body.touch #activityCard{padding:10px}
 <script src="vendor/three.min.js"></script>
 <script src="mission-system.js"></script>
 <script src="models.js"></script>
+<script src="car-robbery.js"></script>
 <div id="loader" style="position:fixed;inset:0;z-index:20;background:linear-gradient(#1b2735,#0b0f15);color:#fff;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;text-align:center;padding:20px">
   <div style="max-width:520px">
     <h1 style="margin:0 0 6px">KRESZ gyakorló</h1>
@@ -571,6 +572,7 @@ const START={x:P.x,z:P.z,h:P.h,link:P.link};
 /* ---------- gyalogos játékos, beszállás ---------- */
 const vehicles=[];          // beszállható (parkoló vagy otthagyott) autók
 let curV=null, fview=1, stride=0;   // curV: amelyik autóban ülsz (null: gyalog vagy)
+const robberySystem=new CarRobberySystem();  // car robbery with followers
 function addVehicle(m,x,z,h){m.g.position.set(x,0,z);m.g.rotation.y=-h;const v={m,x,z,h};vehicles.push(v);return v;}
 { // a saját autó a járdaszélen parkol, te mögötte állsz a járdán
   const L=START.link,r=[Math.cos(P.h),Math.sin(P.h)],f=[Math.sin(P.h),-Math.cos(P.h)],o=halfW(L.e)-L.offs[L.offs.length-1]+.55;
@@ -649,7 +651,10 @@ function toggleCar(){
   curV=v;player=v.m;Object.assign(P,{x:v.x,z:v.z,h:v.h,v:0,steer:0,ind:0});
   player.g.add(CAB.cabin);CAB.cabin.visible=false;CAB.paint.forEach(o=>o.material.color.copy(C(player.col)));fitHeads(player);
   walker.visible=false;$('dash').style.display='';
-  msg('🚗 Beszálltál. F: kiszállás.',true);
+  robberySystem.recordVehicleTheft(v);
+  const followerCount=robberySystem.getFollowerCount();
+  const followersList=robberySystem.getFollowersList();
+  msg('🚗 Beszálltál. F: kiszállás. Követők: '+followerCount+' ('+followersList+')',true);
 }
 function hint(){
   const action=!curV&&missionPrompt(),t=curV?'🚗 <b>F</b>: kiszállás'+(Math.abs(P.v)>1.5?' <small>(előbb állj meg)</small>':''):action|| (nearestVehicle()?'🚪 <b>F</b>: beszállás':'🚶 Gyalog vagy. Sétálj oda egy parkoló autóhoz!');
@@ -900,6 +905,7 @@ function drawMap(){
   g.translate(w/2,oy);g.rotate(rot);g.scale(k,k);g.drawImage(mapCv,BX[0]-cx,BZ[0]-cz,BX[1]-BX[0],BZ[1]-BZ[0]);
   if(task){const a=along(task.out.p,task.out.c,Math.min(25,task.out.len));g.fillStyle='#3f6';g.beginPath();g.arc(a.x-cx,a.z-cz,Math.max(8,7/k),0,7);g.fill();}
   g.fillStyle='#ffe14d';for(const v of vehicles) if(v!==curV&&Math.abs(v.x-cx)<500&&Math.abs(v.z-cz)<500){g.beginPath();g.arc(v.x-cx,v.z-cz,Math.max(1.6,2.6/k),0,7);g.fill();}
+  g.fillStyle='#ff6b6b';for(const follower of robberySystem.getFollowerPositions()){if(Math.abs(follower.x-cx)<500&&Math.abs(follower.z-cz)<500){g.beginPath();g.arc(follower.x-cx,follower.z-cz,Math.max(1.2,2/k),0,7);g.fill();}}
   const missionTarget=missionSystem&&missionSystem.target(),worldEvent=missionSystem&&missionSystem.event(),questPoint=missionTarget||worldEvent&&worldEvent.target;
   if(questPoint){g.fillStyle=missionTarget?'#ff4fd8':'#51e6ff';g.beginPath();g.arc(questPoint.x-cx,questPoint.z-cz,Math.max(3,5/k),0,7);g.fill();}
   g.setTransform(1,0,0,1,0,0);
@@ -2147,7 +2153,7 @@ if(STYLE.toon){ // képregény: lépcsős árnyalás és sötét körvonalak
 }
 for(const t of [rt,...sides.map(m=>m.t)]) t.texture.encoding=THREE.sRGBEncoding;
 dayApply();
-function step(dt){T+=dt;if(curV)drive(dt);else walk(dt);if(KRESZ){judgeLamp(dt);judgeRain(dt);}if(lot){updateLot(dt);return;}updatePeds(dt);updateCars(dt);updateLife(dt);if(KRESZ){judge(dt);updateTask();}else{track();hint();}missionSystem.update(P,dt,tod);updateMissionVisual();updateLamps();}
+function step(dt){T+=dt;if(curV)drive(dt);else walk(dt);if(KRESZ){judgeLamp(dt);judgeRain(dt);}if(lot){updateLot(dt);return;}robberySystem.update(curV);updatePeds(dt);updateCars(dt);updateLife(dt);if(KRESZ){judge(dt);updateTask();}else{track();hint();}missionSystem.update(P,dt,tod);updateMissionVisual();updateLamps();}
 showScore();updateLamps();applyLight();setVolume(volume);
 if(!KRESZ){for(const id of ['score','lim','oP','oE'])$(id).style.display='none';$('dash').style.display='none';hint();}
 let last=performance.now(),frameN=0;
