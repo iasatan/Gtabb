@@ -1,0 +1,17 @@
+{
+  "name": "gtabb-multiplayer",
+  "version": "1.0.0",
+  "description": "Gtabb - Multiplayer KRESZ gyakorló",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node validate-fixes.js"
+  },
+  "keywords": ["game", "multiplayer", "kresz", "miskolc"],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}
