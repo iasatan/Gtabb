@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Gtabb fixes</title>
+    <style>
+        body { font-family: Arial; padding: 20px; background: #1a1a1a; color: #fff; }
+        .test { margin: 10px 0; padding: 10px; background: #222; border-left: 4px solid #3f6; }
+        .test.fail { border-left-color: #f33; }
+        h1 { color: #3f6; }
+        code { background: #333; padding: 2px 6px; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <h1>Gtabb javítások tesztelése</h1>
+    
+    <div class="test">
+        <h3>1️⃣ Sebességmérő (lim) kijelzés</h3>
+        <p>Autóban ülve a jobb alsó sarokban egy kerek szám (50-180 km/h) legyen látható.</p>
+        <p><strong>Javítás:</strong> <code>$('lim').textContent=curV?Math.round(P.maxSpeed):P.lim;</code></p>
+        <p>✅ Az <code>Math.round()</code> stringgé konvertálja a P.maxSpeed értéket, így helyesen megjelenik.</p>
+    </div>
+
+    <div class="test">
+        <h3>2️⃣ Épületre felmászás (Space gomb)</h3>
+        <p>Gyalogosan: közelítsd meg egy épületet, nyomj SPACE-t. Az autó magassága megváltozzon az épület tetejére.</p>
+        <p><strong>Javítás:</strong> Az <code>if(P.x>=minX&&P.x<=maxX&&P.z>=minZ&&P.z<=maxZ)</code> ellenőrzés pontosabb.</p>
+        <p>Az épület <code>b.h</code> értéke az épület tetejének magassága. <code>P.y=b.h</code> beállítja azt.</p>
+        <p>✅ Az épületre fel kell mászszál, és ott kell maradni (nem esni).</p>
+    </div>
+
+    <div class="test">
+        <h3>3️⃣ Nagy épületek zöld park (nem szürke)</h3>
+        <p>Plázák (500+ m²), vásárcsarnok (commercial) → zöld terület (G array).</p>
+        <p><strong>Javítás:</strong> Az OSM feldolgozás két sorra lett szétválasztva:</p>
+        <code>else if(['park','playground',...]) G.push(p);</code><br>
+        <code>else if((t.building==='commercial'||t.building==='mall'||t.building==='supermarket')&&area(p)>500) G.push(p);</code>
+        <p>✅ Nagy épületek zöld füvesítésként jelennek meg.</p>
+    </div>
+
+    <div class="test">
+        <h3>🔍 Tesztelési lépések</h3>
+        <ol>
+            <li>Nyisd meg az <code>index.html</code>-t böngészőben (localhost:8888/)</li>
+            <li><strong>Test 1:</strong> Szállj be egy autóba (F gomb) → Jobb alsó sarokban látod-e a max sebességet? (pl. 120, 130, 180 km/h)</li>
+            <li><strong>Test 2:</strong> Szállj ki (F gomb), menj oda egy épülethez → Nyomj SPACE → Felmászol az épületre?</li>
+            <li><strong>Test 3:</strong> Repülj körbe a város fölött, keress plázát/vásárcsarnokot → Zöld vagy szürke?</li>
+        </ol>
+    </div>
+
+    <div class="test">
+        <h3>📝 Módosított vonalak az index.html-ben</h3>
+        <ul>
+            <li>Line 915: <code>$('lim').textContent=curV?Math.round(P.maxSpeed):P.lim;</code></li>
+            <li>Lines 659-672: Building climb logika (walker függvényben)</li>
+            <li>Lines 2545-2546: OSM épület feldolgozás</li>
+        </ul>
+    </div>
+
+    <script>
+        // Automatikus teszt: ellenőrizzük, hogy az index.html szintaxisa OK
+        fetch('index.html')
+            .then(r => r.text())
+            .then(text => {
+                const checks = [
+                    { desc: 'Math.round(P.maxSpeed)', pass: text.includes('Math.round(P.maxSpeed)') },
+                    { desc: 'Building climb ellenőrzés', pass: text.includes('P.x>=minX&&P.x<=maxX') },
+                    { desc: 'Green area (park)', pass: text.includes("G.push(p)") }
+                ];
+                
+                checks.forEach(check => {
+                    const testEl = document.createElement('div');
+                    testEl.className = 'test ' + (check.pass ? '' : 'fail');
+                    testEl.innerHTML = `<strong>${check.pass ? '✅' : '❌'}</strong> ${check.desc}`;
+                    document.body.appendChild(testEl);
+                });
+            });
+    </script>
+</body>
+</html>

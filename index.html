@@ -683,13 +683,12 @@ function walk(dt){
   const G=10;
   if(P.jumpQueued){
     if(P.y>0&&followers.length){const f=followers.pop();scene.remove(f.g);}
-    // Check if near a building and can climb
+    // Check if near/inside a building and can climb
     let climbed=false;
     for(const b of DATA.H){
       const xs=b.p.map(q=>q[0]),zs=b.p.map(q=>q[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
-      if(P.x>minX-3&&P.x<maxX+3&&P.z>minZ-3&&P.z<maxZ+3){
-        const buildingHeight=b.h+(b.mh||0);
-        P.y=buildingHeight;P.vy=0;climbed=true;break;
+      if(P.x>=minX&&P.x<=maxX&&P.z>=minZ&&P.z<=maxZ){
+        P.y=b.h;P.vy=0;climbed=true;break;
       }
     }
     if(!climbed){P.vy=Math.sqrt(2*G);}
@@ -911,7 +910,7 @@ function judge(dt){
     wrongT=wrong?wrongT+dt:0;
     if(wrongT>.9) fault('lane','A szembejövő forgalom oldalán haladsz. Tarts jobbra!');
   }
-  $('lim').textContent=curV?P.maxSpeed:P.lim;$('street').textContent=street||'';
+  $('lim').textContent=curV?Math.round(P.maxSpeed):P.lim;$('street').textContent=street||'';
   speedT=Math.abs(P.v)*3.6>P.lim+4?speedT+dt:0;
   if(speedT>1.2) fault('speed','Gyorshajtás: itt legfeljebb '+P.lim+' km/h a megengedett.',8);
   for(const p of peds){
@@ -2529,10 +2528,14 @@ function buildMap(files){
     const t=rels.get(wid)||t0;
     if(nd.length<4||nd[0]!==nd[nd.length-1]||!nd.every(inside)) continue;
     const p=ringOf(nd), part=t['building:part']&&t['building:part']!=='no';
-    if(t.building||part){
-      const k=t.building&&t.building!=='yes'?t.building:(part?t['building:part']:'yes'),a=area(p);if(a<6) continue;
+    const a=area(p);
+    // Nagy épületek (500+ m²) → park helyett
+    if((t.building==='commercial'||t.building==='mall'||t.building==='supermarket')&&a>500) G.push(p);
+    else if(t.building||part){
+      if(a<6) continue;
       let lv=meters(t['building:levels']);const ht=meters(t.height);
       if(lv!==null||ht!==null) real++;
+      const k=t.building&&t.building!=='yes'?t.building:(part?t['building:part']:'yes');
       if(lv===null) lv=DEF[k]!==undefined?DEF[k]:(a>350?3:1);
       const small=k==='garage'||k==='garages'||k==='shed'||a<40;
       const commercial=['retail','commercial','industrial','supermarket','warehouse'].includes(k);
@@ -2544,7 +2547,7 @@ function buildMap(files){
       const total=ht!==null?ht:(small?2.6:commercial?3.6*lv+.8:2.9*lv+.6)+rh;
       H.push({p,h:r1(Math.max(mh+1,total-rh)),mh:r1(mh),rs,rh:r1(rh),k,c:t['building:colour']||'',rc:t['roof:colour']||'',part:part?1:0,a:Math.round(a)});
     }
-    else if(['park','playground','pitch','garden'].includes(t.leisure)||['grass','cemetery','forest','meadow','village_green'].includes(t.landuse)||t.natural==='wood'||((t.building==='commercial'||t.building==='mall')&&area(p)>500)) G.push(p);
+    else if(['park','playground','pitch','garden'].includes(t.leisure)||['grass','cemetery','forest','meadow','village_green'].includes(t.landuse)||t.natural==='wood') G.push(p);
     else if(t.amenity==='parking') PK.push(p);
   }
   // ahol épületrészek vannak, ott a befoglaló körvonalat nem rajzoljuk ki még egyszer
