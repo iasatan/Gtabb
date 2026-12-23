@@ -149,6 +149,13 @@ class MultiplayerClient {
       const group = new THREE.Group();
       group.name = `player_${playerId}`;
       
+      // DEBUG: nagy piros kocka a teszthez
+      const debugBoxGeo = new THREE.BoxGeometry(1, 2, 1);
+      const debugBoxMat = new THREE.MeshBasicMaterial({ color: 0xff0000 }); // Piros
+      const debugBox = new THREE.Mesh(debugBoxGeo, debugBoxMat);
+      debugBox.position.y = 1;
+      group.add(debugBox);
+      
       // Egyszerű avatar: kék gömb a fejhez, barna csatorna a testhez
       const bodyGeo = new THREE.CylinderGeometry(0.3, 0.3, 1.2, 8);
       const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8b6b47 });
@@ -185,7 +192,7 @@ class MultiplayerClient {
       window.scene.add(group);
       this.remoteMeshes.set(playerId, group);
       
-      console.log(`[MP] Avatar létrehozva sikeresen: ${playerData.name}, pos=(${playerData.x}, ${playerData.z}), scene.children.length=${window.scene.children.length}`);
+      console.log(`[MP] Avatar létrehozva sikeresen: ${playerData.name}, pos=(${playerData.x}, ${playerData.z}), scene.children.length=${window.scene.children.length}, DEBUG: piros kocka hozzáadva`);
     } catch (e) {
       console.error('[MP] Avatar hiba:', e.message, e.stack);
     }
