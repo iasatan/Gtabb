@@ -640,7 +640,7 @@ const keepBuilding=(()=>{const onRoad=p=>{for(let i=0;i<p.length;i++){const a=p[
     return true;};})();
 
 /* ---------- játékos ---------- */
-const P={x:0,z:0,h:0,v:0,steer:0,ind:0,indT:0,lim:50,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,climb:0,maxSpeed:120,fuel:50,maxFuel:50};
+const P={x:0,z:0,h:0,v:0,steer:0,ind:0,indT:0,lim:50,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,climb:0,maxSpeed:120,fuel:50,maxFuel:50,isBird:false,birdTransformTime:0};
 let player=makeCar(0x1f6feb,'hero');   // az éppen (vagy utoljára) vezetett autó
 // a vezetőülés belső tere (kormány, ablaktörlő) abba az autóba költözik, amelyikbe beszállsz
 const CAB={cabin:player.cabin,steer:player.steer,M:player.M,paint:[]};
@@ -666,6 +666,8 @@ const walker=new THREE.Group(), WK={amp:0};
   box(.56,.66,.32,paint(0x2b7de9),0,1.2,0,walker);box(.3,.3,.3,paint(0xf0c29a),0,1.7,0,walker);
   box(.33,.1,.33,paint(0x3a2a20),0,1.88,0,walker);box(.33,.05,.16,paint(0x3a2a20),0,1.84,-.22,walker);
   walker.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(walker);}
+const birdAvatar=makeBird();
+{birdAvatar.g.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(birdAvatar.g);birdAvatar.g.visible=false;birdAvatar.ph=0;}
 // épületek rácsba szedve, az ütközéshez (csempe betöltésekor bővül); top: ahol a tetőn állni lehet
 const bGrid=new Map(),hbGrid=new Map(),tilesLoaded=new Set(),TI=DATA.info&&DATA.info.tiles||null;
 const tileKeyOf=(x,z)=>TI?Math.floor((x-TI.ox)/TI.size)+'_'+Math.floor((z-TI.oz)/TI.size):'';
@@ -705,34 +707,60 @@ function carBlocked(x,z,h){
   return vehicles.some(v=>v!==curV&&Math.abs(v.x-x)<9&&Math.abs(v.z-z)<9&&overlap(me,corners(v.x,v.z,v.h,v.m.len,v.m.wid))&&Math.abs(v.m.g.position.y-roadHeight(x,z,h))<2.5);
 }
 function walk(dt){
-  const sp=key.run?6:2.2,turn=(key.right?1:0)-(key.left?1:0),f=(key.gas?1:0)-(key.brake?1:0);
-  P.h=wrap(P.h+turn*2.6*dt);
-  P.v+=((f>0?sp:1.4)*f-P.v)*Math.min(1,dt*10);
-  const G=10,sx=Math.sin(P.h),sz=-Math.cos(P.h);
-  if(P.jumpQueued){
-    if(P.y>floorAt(P.x,P.z,P.y)+.05&&followers.length){const f=followers.pop();scene.remove(f.g);}
-    // ha közvetlenül előtted épület van, akkorát ugrasz, hogy a tetejére érj (előre is visz)
-    let up=1;
-    for(let d=.4;d<=2;d+=.4){const t=buildingTop(P.x+sx*d,P.z+sz*d);if(t>P.y+.6){up=t-P.y+.9;P.climb=1.6;break;}}
-    P.vy=Math.sqrt(2*G*up);
-    P.jumpCount++;
-    P.jumpQueued=false;
+  if(P.isBird){
+    // Madár repülési mód
+    const sp=key.run?8:4,turn=(key.right?1:0)-(key.left?1:0);
+    P.h=wrap(P.h+turn*2.6*dt);
+    
+    // Vízszintes mozgás: W előre, S hátra
+    const f=(key.gas?1:0)-(key.brake?1:0);
+    P.v+=((f>0?sp:0.8)*f-P.v)*Math.min(1,dt*8);
+    const sx=Math.sin(P.h),sz=-Math.cos(P.h);
+    
+    // Függőleges mozgás: ArrowUp fel, ArrowDown le
+    const verticalSpeed=key.up?3:key.down?-3:0;
+    P.vy+=(verticalSpeed-P.vy)*Math.min(1,dt*8);
+    P.y+=P.vy*dt;
+    P.y=Math.max(0.5,Math.min(P.y,15));
+    
+    // Vízszintes mozgás
+    const nx=P.x+sx*P.v*dt,nz=P.z+sz*P.v*dt;
+    P.x=nx;P.z=nz;
+    
+    // Szárnyak animációja
+    birdAvatar.ph+=P.v*dt*4;
+    birdAvatar.wings[0].rotation.z=Math.sin(birdAvatar.ph)*.8;
+    birdAvatar.wings[1].rotation.z=-Math.sin(birdAvatar.ph)*.8;
+  } else {
+    // Normális gyaloglás
+    const sp=key.run?6:2.2,turn=(key.right?1:0)-(key.left?1:0),f=(key.gas?1:0)-(key.brake?1:0);
+    P.h=wrap(P.h+turn*2.6*dt);
+    P.v+=((f>0?sp:1.4)*f-P.v)*Math.min(1,dt*10);
+    const G=10,sx=Math.sin(P.h),sz=-Math.cos(P.h);
+    if(P.jumpQueued){
+      if(P.y>floorAt(P.x,P.z,P.y)+.05&&followers.length){const f=followers.pop();scene.remove(f.g);}
+      let up=1;
+      for(let d=.4;d<=2;d+=.4){const t=buildingTop(P.x+sx*d,P.z+sz*d);if(t>P.y+.6){up=t-P.y+.9;P.climb=1.6;break;}}
+      P.vy=Math.sqrt(2*G*up);
+      P.jumpCount++;
+      P.jumpQueued=false;
+    }
+    if(P.climb>0){P.climb-=dt;if(P.v<2.2)P.v=2.2;}
+    P.y+=P.vy*dt-.5*G*dt*dt;
+    P.vy-=G*dt;
+    const ox=P.x,oz=P.z,stuck=pedBlocked(ox,oz,P.y),nx=ox+sx*P.v*dt,nz=oz+sz*P.v*dt;
+    if(stuck||!pedBlocked(nx,oz,P.y)) P.x=nx;
+    if(stuck||!pedBlocked(P.x,nz,P.y)) P.z=nz;
+    const fl=floorAt(P.x,P.z,P.y);
+    if(P.y<=fl){
+      P.y=fl;
+      P.vy=0;
+      P.jumpCount=0;
+      P.climb=0;
+    }
+    const moved=Math.hypot(P.x-ox,P.z-oz);stride+=moved*(key.run?2.2:3.2);
+    if(dt>0) WK.amp+=(Math.min(1,moved/dt/2)-WK.amp)*Math.min(1,dt*8);
   }
-  if(P.climb>0){P.climb-=dt;if(P.v<2.2)P.v=2.2;}
-  P.y+=P.vy*dt-.5*G*dt*dt;
-  P.vy-=G*dt;
-  const ox=P.x,oz=P.z,stuck=pedBlocked(ox,oz,P.y),nx=ox+sx*P.v*dt,nz=oz+sz*P.v*dt;
-  if(stuck||!pedBlocked(nx,oz,P.y)) P.x=nx;   // tengelyenként: a fal mentén el lehet csúszni
-  if(stuck||!pedBlocked(P.x,nz,P.y)) P.z=nz;
-  const fl=floorAt(P.x,P.z,P.y);              // a padló: a talaj vagy az épület teteje, amin állsz
-  if(P.y<=fl){
-    P.y=fl;
-    P.vy=0;
-    P.jumpCount=0;
-    P.climb=0;
-  }
-  const moved=Math.hypot(P.x-ox,P.z-oz);stride+=moved*(key.run?2.2:3.2);
-  if(dt>0) WK.amp+=(Math.min(1,moved/dt/2)-WK.amp)*Math.min(1,dt*8);
 }
 function nearestVehicle(){
   let best=null,bd=2;const y=roadHeight(P.x,P.z,P.h)+P.y;
@@ -749,7 +777,7 @@ function toggleCar(){
     Object.assign(v,{x:P.x,z:P.z,h:P.h});
     const spot=[[-w,0],[w,0],[0,l],[0,-l]].map(([a,b])=>[P.x+r[0]*a+f[0]*b,P.z+r[1]*a+f[1]*b]).find(([x,z])=>!pedBlocked(x,z));
     if(!spot){msg('Itt nem tudsz kiszállni, nincs elég hely.');return;}
-    curV=null;P.x=spot[0];P.z=spot[1];Object.assign(P,{v:0,steer:0,ind:0,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,maxSpeed:120,fuel:50,maxFuel:50});camH=P.h;
+    curV=null;P.x=spot[0];P.z=spot[1];Object.assign(P,{v:0,steer:0,ind:0,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,maxSpeed:120,fuel:50,maxFuel:50,isBird:false,birdTransformTime:0});camH=P.h;
     m.ind.forEach(a=>a.forEach(o=>o.visible=false));CAB.cabin.visible=false;m.ext.visible=true;m.g.visible=true;
     if(lamp){lamp=0;applyLight();}
     walker.visible=true;$('dash').style.display='none';
@@ -1541,6 +1569,14 @@ function makeCat(){
   const tail=b(.05,.05,.32,0,.42,.32);tail.rotation.x=-.8;
   g.add(body);return {g,body,legs,tail};
 }
+function makeBird(){
+  const g=new THREE.Group(),body=new THREE.Group();
+  const b=(w,h,d,x,y,z,c)=>{const o=new THREE.Mesh(boxG,fMat(c));o.scale.set(w,h,d);o.position.set(x,y,z);body.add(o);return o;};
+  b(.4,.35,.5,0,.2,0,0xffb347);b(.3,.3,.3,0,1.4,0,0xf0ad4e);b(.25,.2,.25,0,1.65,0,0x654321);
+  const leftWing=b(.15,.08,.6,-0.25,0.6,0,0xf4a460);const rightWing=b(.15,.08,.6,0.25,0.6,0,0xf4a460);
+  leftWing.userData.wing=true;rightWing.userData.wing=true;
+  g.add(body);return {g,body,wings:[leftWing,rightWing]};
+}
 function addFollower(){
   const cat=Math.random()<.5,f=cat?makeCat():makePolandball(),lead=followers[followers.length-1]||P,b=fv(lead.h),d=followers.length?1.6:3+(curV?player.len/2:0);
   Object.assign(f,{cat,x:lead.x-b[0]*d,z:lead.z-b[1]*d,h:lead.h,ph:Math.random()*6});
@@ -1865,7 +1901,7 @@ $('oR').onclick=e=>{e.target.blur();toggleRain();};
 
 /* ---------- irányítás ---------- */
 const key={};
-const MAP={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyZ:'lookL',KeyY:'lookL',KeyC:'lookR',KeyQ:'indL',KeyE:'indR',KeyL:'lamp',KeyV:'wiper',KeyH:'lookB',KeyT:'view',KeyF:'enter',KeyJ:'journal',KeyU:'forum',KeyK:'photo',ShiftLeft:'run',ShiftRight:'run',Space:'jump'};
+const MAP={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyZ:'lookL',KeyY:'lookL',KeyC:'lookR',KeyQ:'indL',KeyE:'indR',KeyL:'lamp',KeyV:'wiper',KeyH:'lookB',KeyT:'view',KeyF:'enter',KeyJ:'journal',KeyU:'forum',KeyK:'photo',ShiftLeft:'run',ShiftRight:'run',Space:'jump',ControlLeft:'up',ControlRight:'down'};
 let paused=true, started=false;
 function setInd(v){P.ind=P.ind===v?0:v;P.indT=T;}
 function press(k,down){if(down&&!key[k]){
@@ -1903,6 +1939,21 @@ addEventListener('pointermove',e=>{if(drag!==null)dragYaw=Math.max(-1.9,Math.min
 addEventListener('pointerup',()=>{drag=null;dragYaw=0;});
 function pause(v){paused=v;$('menu').style.display=v?'flex':'none';if(v){for(const k in key)key[k]=false;$('start').textContent=started?'Folytatás':'Indulás';}}
 $('start').onclick=()=>{initAudio();started=true;$('result').innerHTML='';$('start').blur();pause(false);};
+function updateBirdTransform(dt){
+  if(P.birdTransformTime>0){
+    P.birdTransformTime-=dt;
+    if(P.birdTransformTime<=0){
+      P.isBird=false;
+      P.birdTransformTime=0;
+      msg('🐦 Már nem vagy madár! Vissza emberi forma.',true);
+    } else {
+      const remaining=Math.ceil(P.birdTransformTime);
+      if(Math.floor(P.birdTransformTime)%5===0&&Math.floor((P.birdTransformTime+dt))%5!==0){
+        msg('🐦 Még '+remaining+' másodperc madár vagy. Ctrl: fel/le, WASD: mozgás, Shift: gyorsabb',true);
+      }
+    }
+  }
+}
 function reset(){clearEvents();
   if(lot){startTask(taskNo);return;}
   const loc=locate(P.x,P.z,P.h);
@@ -1952,7 +2003,7 @@ function drive(dt){
         msg('🚗 Az autó összeroncsálódott! Kiszálltál.',true);
         curV=null;P.x=ox;P.z=oz;P.h=oh;P.v=0;
         player.g.visible=false;
-        Object.assign(P,{v:0,steer:0,ind:0,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,maxSpeed:120,fuel:50,maxFuel:50});
+        Object.assign(P,{v:0,steer:0,ind:0,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,maxSpeed:120,fuel:50,maxFuel:50,isBird:false,birdTransformTime:0});
         walker.visible=true;$('dash').style.display='none';
       }else{
         fault('crash','Ütközés! Tarts követési távolságot, és adj elsőbbséget.',3);
@@ -1960,6 +2011,17 @@ function drive(dt){
         P.v=0;P.x=ox;P.z=oz;
       }
       spawn(c,80);
+    }
+  }
+  for(const ped of peds){
+    if(!pedOnRoad(ped)) continue;
+    const px=ped.x+ped.rx*ped.o,pz=ped.z+ped.rz*ped.o;
+    if(Math.abs(px-P.x)>3||Math.abs(pz-P.z)>3) continue;
+    if(Math.hypot(P.x-px,P.z-pz)<2.2&&P.v>.5){
+      P.isBird=true;
+      P.birdTransformTime=60;
+      msg('🐦 Egy NPC-vel ütköztél az autóval! 1 percig madár vagy!',true);
+      sfx('bump');
     }
   }
 }
@@ -2025,9 +2087,17 @@ function render(dt){
   if(q===2&&Math.abs(P.v)>3) for(const [x,z,hr] of holes) if(Math.abs(x-P.x)<1.6&&Math.abs(z-P.z)<1.6&&Math.hypot(x-P.x,z-P.z)<hr+.8&&T-jolt>.6){jolt=T;break;}
   const bob=(q===2?.004*Math.sin(ride*5.1)*Math.sin(ride*2.3)*Math.min(1,Math.abs(P.v)/8):0)+(T-jolt<.3?Math.sin((T-jolt)*24)*.012*(1-(T-jolt)/.3):0);
   if(!curV){ // gyalog: szemmagasság, válla mögül vagy felülről
-    const sw=Math.sin(stride)*WK.amp*.7;
-    WK.legs[0].rotation.x=sw;WK.legs[1].rotation.x=-sw;WK.arms[0].rotation.x=-sw*.8;WK.arms[1].rotation.x=sw*.8;
-    walker.position.set(P.x,height,P.z);walker.rotation.y=-P.h;walker.visible=fview!==0;
+    if(P.isBird){
+      // Madár renderelés
+      birdAvatar.g.position.set(P.x,height,P.z);birdAvatar.g.rotation.y=-P.h;birdAvatar.g.visible=fview!==0;
+      walker.visible=false;
+    } else {
+      // Normális emberalak renderelés
+      const sw=Math.sin(stride)*WK.amp*.7;
+      WK.legs[0].rotation.x=sw;WK.legs[1].rotation.x=-sw;WK.arms[0].rotation.x=-sw*.8;WK.arms[1].rotation.x=sw*.8;
+      walker.position.set(P.x,height,P.z);walker.rotation.y=-P.h;walker.visible=fview!==0;
+      birdAvatar.g.visible=false;
+    }
     camH+=wrap(P.h-camH)*Math.min(1,dt*5);
     if(fview===0){cam.position.set(P.x+fx*.12,1.68+height+Math.abs(Math.sin(stride))*.04*WK.amp,P.z+fz*.12);cam.rotation.set(-.06,-P.h+yaw,0);}
     else if(fview===1){cam.position.set(P.x-Math.sin(camH)*4.2,2.5+height,P.z+Math.cos(camH)*4.2);cam.rotation.set(-.2,-camH,0);}
@@ -2402,7 +2472,7 @@ if(STYLE.toon){ // képregény: lépcsős árnyalás és sötét körvonalak
 }
 for(const t of [rt,...sides.map(m=>m.t)]) t.texture.encoding=THREE.sRGBEncoding;
 dayApply();
-function step(dt){T+=dt;if(curV)drive(dt);else walk(dt);updateFollowers(dt);if(KRESZ){judgeLamp(dt);judgeRain(dt);}if(lot){updateLot(dt);return;}updatePeds(dt);updateCars(dt);updateLife(dt);if(KRESZ){judge(dt);updateTask();}else{track();hint();}missionSystem.update(P,dt,tod);updateMissionVisual();updateLamps();}
+function step(dt){T+=dt;updateBirdTransform(dt);if(curV)drive(dt);else walk(dt);updateFollowers(dt);if(KRESZ){judgeLamp(dt);judgeRain(dt);}if(lot){updateLot(dt);return;}updatePeds(dt);updateCars(dt);updateLife(dt);if(KRESZ){judge(dt);updateTask();}else{track();hint();}missionSystem.update(P,dt,tod);updateMissionVisual();updateLamps();}
 showScore();updateLamps();applyLight();setVolume(volume);
 if(!KRESZ){for(const id of ['score','oP','oE'])$(id).style.display='none';$('dash').style.display='none';hint();}
 let last=performance.now(),frameN=0;
