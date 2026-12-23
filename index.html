@@ -47,6 +47,7 @@ body.touch #street{bottom:206px}
   <div style="display:flex;align-items:center;gap:5px" title="Az autó végsebessége (km/h); ütközésenként csökken"><small>max</small><div id="lim">50</div></div>
   <span id="gear">D</span>
   <span id="lamp">○</span>
+  <div style="display:flex;align-items:center;gap:3px;width:50px" title="Üzemanyag szint"><small>⛽</small><div id="fuel" style="flex:1;height:8px;background:#333;border-radius:2px;overflow:hidden"><div id="fuelBar" style="height:100%;background:#0f0;width:100%;transition:width 0.1s"></div></div></div>
   <span class="arr" id="ar">▶</span>
 </div>
 
@@ -639,7 +640,7 @@ const keepBuilding=(()=>{const onRoad=p=>{for(let i=0;i<p.length;i++){const a=p[
     return true;};})();
 
 /* ---------- játékos ---------- */
-const P={x:0,z:0,h:0,v:0,steer:0,ind:0,indT:0,lim:50,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,climb:0,maxSpeed:120};
+const P={x:0,z:0,h:0,v:0,steer:0,ind:0,indT:0,lim:50,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,climb:0,maxSpeed:120,fuel:50,maxFuel:50};
 let player=makeCar(0x1f6feb,'hero');   // az éppen (vagy utoljára) vezetett autó
 // a vezetőülés belső tere (kormány, ablaktörlő) abba az autóba költözik, amelyikbe beszállsz
 const CAB={cabin:player.cabin,steer:player.steer,M:player.M,paint:[]};
@@ -748,7 +749,7 @@ function toggleCar(){
     Object.assign(v,{x:P.x,z:P.z,h:P.h});
     const spot=[[-w,0],[w,0],[0,l],[0,-l]].map(([a,b])=>[P.x+r[0]*a+f[0]*b,P.z+r[1]*a+f[1]*b]).find(([x,z])=>!pedBlocked(x,z));
     if(!spot){msg('Itt nem tudsz kiszállni, nincs elég hely.');return;}
-    curV=null;P.x=spot[0];P.z=spot[1];Object.assign(P,{v:0,steer:0,ind:0,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,maxSpeed:120});camH=P.h;
+    curV=null;P.x=spot[0];P.z=spot[1];Object.assign(P,{v:0,steer:0,ind:0,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,maxSpeed:120,fuel:50,maxFuel:50});camH=P.h;
     m.ind.forEach(a=>a.forEach(o=>o.visible=false));CAB.cabin.visible=false;m.ext.visible=true;m.g.visible=true;
     if(lamp){lamp=0;applyLight();}
     walker.visible=true;$('dash').style.display='none';
@@ -760,7 +761,7 @@ function toggleCar(){
     if(!r.still){msg('⏳ Várd meg, amíg a jármű megáll!');return;}
     if(r.tram){r.tram.robbed=true;sfx('bump');msg('🚋 Kiraboltad a villamost!',true);addFollower();return;}
     v=hijack(r.c);}
-  curV=v;player=v.m;Object.assign(P,{x:v.x,z:v.z,h:v.h,v:0,steer:0,ind:0,y:0,vy:0,jumpCount:0,jumpQueued:false,maxSpeed:player.maxSpeed});
+  curV=v;player=v.m;Object.assign(P,{x:v.x,z:v.z,h:v.h,v:0,steer:0,ind:0,y:0,vy:0,jumpCount:0,jumpQueued:false,maxSpeed:player.maxSpeed,fuel:50,maxFuel:50});
   player.g.add(CAB.cabin);CAB.cabin.visible=false;CAB.paint.forEach(o=>o.material.color.copy(C(player.col)));fitHeads(player);
   walker.visible=false;$('dash').style.display='';
   if(!v.own){v.own=true;msg('🔑 Elkötötted a járművet. F: kiszállás.',true);addFollower();}
@@ -935,7 +936,7 @@ function judge(dt){
     wrongT=wrong?wrongT+dt:0;
     if(wrongT>.9) fault('lane','A szembejövő forgalom oldalán haladsz. Tarts jobbra!');
   }
-  $('lim').textContent=curV?Math.round(P.maxSpeed):P.lim;$('street').textContent=street||'';
+  $('lim').textContent=curV?Math.round(P.maxSpeed):P.lim;$('fuelBar').style.width=curV?(P.fuel/P.maxFuel*100)+'%':'0%';$('street').textContent=street||'';
   speedT=Math.abs(P.v)*3.6>P.lim+4?speedT+dt:0;
   if(speedT>1.2) fault('speed','Gyorshajtás: itt legfeljebb '+P.lim+' km/h a megengedett.',8);
   for(const p of peds){
@@ -1696,7 +1697,7 @@ $('oN').onclick=e=>{e.target.blur();toggleNight();};
 
 /* ---------- vizsga ---------- */
 function resetStats(){errors=0;good=0;streak=0;for(const k in errList)delete errList[k];for(const k in cool)delete cool[k];$('log').textContent='';}
-function toStart(){clearEvents();Object.assign(P,START,{v:0,steer:0,ind:0,lim:50,y:0,vy:0,jumpCount:0,jumpQueued:false});visit=null;task=null;cars.forEach(c=>spawn(c));}
+function toStart(){clearEvents();Object.assign(P,START,{v:0,steer:0,ind:0,lim:50,y:0,vy:0,jumpCount:0,jumpQueued:false,fuel:50,maxFuel:50});visit=null;task=null;cars.forEach(c=>spawn(c));}
 function startExam(){
   if(lot)toggleLot();resetStats();toStart();exam={left:420,points:100,severe:0,log:[]};
   $('result').innerHTML='';started=true;initAudio();pause(false);showScore();
@@ -1911,14 +1912,23 @@ function reset(){clearEvents();
   Object.assign(P,{x:a.x,z:a.z,h:a.h,v:0,steer:0,link:L});visit=null;task=null;
 }
 function drive(dt){
-  if(key.gas) P.v+=(P.v<0?9:3.2*(1-Math.max(0,P.v)/22))*dt;
+  const maxV=P.maxSpeed/3.6;
+  if(key.gas) P.v+=(P.v<0?9:(key.run?6.5:3.2)*(1-Math.max(0,P.v)/maxV))*dt;
   else if(key.brake){if(P.v>0)P.v=Math.max(0,P.v-(rain?5:8)*dt);else P.v=Math.max(-3,P.v-2*dt);}
   else P.v-=Math.sign(P.v)*Math.min(Math.abs(P.v),.6*dt);
+  
+  P.v=Math.max(-3,Math.min(P.v,maxV));
+  
+  if(key.gas&&P.fuel>0){
+    const consumption=0.1*(Math.abs(P.v)*1.5+5)*(key.run?2:1);
+    P.fuel=Math.max(0,P.fuel-consumption*dt);
+    if(P.fuel<=0){P.v=0;msg('⛽ Elfogyott az üzemanyag!',true);}
+  }
+  
   const s=(key.right?1:0)-(key.left?1:0);
   P.steer+=Math.max(-6*dt,Math.min(6*dt,s-P.steer));
   const rate=Math.min(Math.abs(P.v)/4.5,1)*(Math.abs(P.v)>9?9/Math.abs(P.v):1);
   P.h+=P.steer*1.2*rate*Math.sign(P.v)*dt;
-  // sávkövetés-segítség: kormányzás nélkül az út irányába fordul
   if(!s&&!visit){const loc=locate(P.x,P.z,P.h);if(loc.e&&loc.off<0){const L=loc.e.links[loc.dir]||loc.e.links[0];
     let best=null;for(let i=1;i<loc.e.p.length;i++){const a=loc.e.p[i-1],b=loc.e.p[i],d=Math.hypot(P.x-(a[0]+b[0])/2,P.z-(a[1]+b[1])/2);if(!best||d<best[0])best=[d,hdg(a,b)];}
     let t=best[1];if(Math.cos(t-P.h)<0)t+=Math.PI;const df=wrap(t-P.h);if(Math.abs(df)<.3)P.h+=df*Math.min(1,Math.abs(P.v)*.2*dt);}}
@@ -1942,7 +1952,7 @@ function drive(dt){
         msg('🚗 Az autó összeroncsálódott! Kiszálltál.',true);
         curV=null;P.x=ox;P.z=oz;P.h=oh;P.v=0;
         player.g.visible=false;
-        Object.assign(P,{v:0,steer:0,ind:0,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,maxSpeed:120});
+        Object.assign(P,{v:0,steer:0,ind:0,link:null,y:0,vy:0,jumpCount:0,jumpQueued:false,maxSpeed:120,fuel:50,maxFuel:50});
         walker.visible=true;$('dash').style.display='none';
       }else{
         fault('crash','Ütközés! Tarts követési távolságot, és adj elsőbbséget.',3);
@@ -2052,7 +2062,7 @@ function render(dt){
   }
   $('al').classList.toggle('on',P.ind===-1&&blink);$('ar').classList.toggle('on',P.ind===1&&blink);
   $('spd').textContent=Math.round(Math.abs(P.v)*3.6);$('gear').textContent=P.v<-.05?'R':'D';
-  if(curV&&!lot) $('lim').textContent=Math.max(0,Math.round(P.maxSpeed));
+  if(curV&&!lot) $('lim').textContent=Math.max(0,Math.round(P.maxSpeed));$('fuelBar').style.width=curV?(P.fuel/P.maxFuel*100)+'%':'0%';
 }
 
 /* ---------- rajzfilmes megjelenítés és napszakok ---------- */
